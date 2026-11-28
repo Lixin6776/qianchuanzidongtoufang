@@ -147,6 +147,11 @@ def _chrome_running() -> bool:
     return "chrome.exe" in (out or "").lower()
 
 
+def is_qianchuan_login_page(url: str) -> bool:
+    text = str(url or "").lower()
+    return "qianchuan.jinritemai.com" in text and "login" in text
+
+
 async def probe(endpoint: str, timeout: float = 4.0) -> dict:
     """探测 CDP 端口。永远返回结果，不抛异常。"""
     result = {
@@ -180,7 +185,7 @@ async def probe(endpoint: str, timeout: float = 4.0) -> dict:
             result["login_pages"] = sum(
                 1
                 for item in pages
-                if "login" in str(item.get("url") or "").lower()
+                if is_qianchuan_login_page(str(item.get("url") or ""))
             )
     except Exception as exc:  # noqa: BLE001
         result["error"] = f"{type(exc).__name__}: {exc}"

@@ -166,3 +166,15 @@ def test_assistant_profile_dir_honors_workspace_override(monkeypatch, tmp_path):
     monkeypatch.setattr(conn.settings, "browser_profile_dir", str(target))
 
     assert conn.assistant_profile_dir() == target
+def test_qianchuan_login_page_detection_ignores_business_workspace_login_url():
+    from app.services.cdp_connection import is_qianchuan_login_page
+
+    assert is_qianchuan_login_page(
+        "https://business.oceanengine.com/ebp/account-manage?oew_src=ecp_login"
+    ) is False
+    assert is_qianchuan_login_page(
+        "https://qianchuan.jinritemai.com/login?redirect=%2F"
+    ) is True
+    assert is_qianchuan_login_page(
+        "https://qianchuan.jinritemai.com/board-next?live_room_id=1"
+    ) is False
