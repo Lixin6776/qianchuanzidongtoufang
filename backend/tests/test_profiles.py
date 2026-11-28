@@ -21,3 +21,12 @@ def test_profile_versions_are_immutable(client):
     active = client.get("/api/profiles/active").json()
     assert active["version"] == 2
     assert active["hard_constraints"]["daily_budget_max"] == 4500
+def test_active_profile_returns_unconfigured_sentinel_when_missing(client, db_session):
+    response = client.get("/api/profiles/active")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["version"] == 0
+    assert body["active"] is False
+    assert body["name"] == "未配置"
+    assert body["business_direction"] == "未加载"

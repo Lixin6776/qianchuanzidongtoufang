@@ -1,3 +1,5 @@
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,5 +21,20 @@ def create_profile(payload: StrategyProfileCreate, db: Annotated[Session, Depend
 def active_profile(db: Annotated[Session, Depends(get_db)]):
     try:
         return StrategyProfileService(db).get_active()
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except LookupError:
+        now = datetime.now(UTC)
+        return {
+            "id": str(uuid.uuid4()),
+            "version": 0,
+            "name": "未配置",
+            "business_direction": "未加载",
+            "primary_objective": "请先在投手知识库配置判断标准",
+            "secondary_objectives": [],
+            "hard_constraints": {},
+            "monitoring_config": {"interval_minutes": 5},
+            "allowed_actions": [],
+            "notification_policy": {"dedupe_minutes": 10},
+            "active": False,
+            "created_at": now,
+            "effective_at": now,
+        }
