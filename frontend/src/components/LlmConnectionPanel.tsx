@@ -1,10 +1,14 @@
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 
 import {
   getLlmConnectionStatus,
   saveLlmConnection,
   testLlmConnection
 } from "../lib/api";
+import {
+  inferProviderId,
+  LLM_PROVIDERS
+} from "../lib/llmProviders";
 
 type LlmStatus = {
   configured: boolean;
@@ -20,7 +24,8 @@ type Props = {
   test?: () => Promise<{ ok: boolean; message: string }>;
 };
 
-const DEEPSEEK_BASE_URL = "https://api.deepseek.com";
+const DEFAULT_PROVIDER = LLM_PROVIDERS[0];
+const CUSTOM_PROVIDER = LLM_PROVIDERS[LLM_PROVIDERS.length - 1];
 
 export function LlmConnectionPanel({
   load = getLlmConnectionStatus,
@@ -28,35 +33,56 @@ export function LlmConnectionPanel({
   test = testLlmConnection
 }: Props) {
   const [status, setStatus] = useState<LlmStatus | null>(null);
-  const [model, setModel] = useState("deepseek-chat");
+  const [providerId, setProviderId] = useState(DEFAULT_PROVIDER.id);
+  const [baseUrl, setBaseUrl] = useState(DEFAULT_PROVIDER.baseUrl);
+  const [model, setModel] = useState(DEFAULT_PROVIDER.models[0]);
   const [apiKey, setApiKey] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const selectedProvider = useMemo(
+    () => LLM_PROVIDERS.find((item) => item.id === providerId) || CUSTOM_PROVIDER,
+    [providerId]
+  );
 
   useEffect(() => {
     load()
       .then((value) => {
         setStatus(value);
-        setModel(value.model || "deepseek-chat");
+        setBaseUrl(value.base_url || DEFAULT_PROVIDER.baseUrl);
+        setModel(value.model || DEFAULT_PROVIDER.models[0]);
+        setProviderId(inferProviderId(value.base_url || ""));
       })
-      .catch(() => setMessage("无法读取 DeepSeek 连接配置。"));
+      .catch(() => setMessage("无法读取大模型连接配置。"));
   }, []);
+
+  function handleProviderChange(nextId: string) {
+    const provider = LLM_PROVIDERS.find((item) => item.id === nextId);
+    if (!provider) return;
+    setProviderId(nextId);
+    if (provider.baseUrl) setBaseUrl(provider.baseUrl);
+    if (provider.models.length) setModel(provider.models[0]);
+  }
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!baseUrl.trim() || !model.trim()) {
+      setMessage("请填写 API 地址和模型名称。");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
       const updated = await save({
-        base_url: DEEPSEEK_BASE_URL,
-        model,
+        base_url: baseUrl.trim(),
+        model: model.trim(),
         api_key: apiKey
       });
       setStatus(updated);
       setApiKey("");
-      setMessage("DeepSeek 配置已保存在本地。");
+      setMessage("大模型配置已保存在本地。");
     } catch {
-      setMessage("保存失败，请检查 API Key 和模型名称。");
+      setMessage("保存失败，请检查 API 地址、模型名称和 Key。");
     } finally {
       setBusy(false);
     }
@@ -69,7 +95,7 @@ export function LlmConnectionPanel({
       const result = await test();
       setMessage(result.message);
     } catch {
-      setMessage("连接失败，请先保存 DeepSeek API Key。");
+      setMessage("连接失败，请先保存正确的 API Key、地址和模型。");
     } finally {
       setBusy(false);
     }
@@ -78,39 +104,62 @@ export function LlmConnectionPanel({
   return (
     <section className="panel llm-connection-panel">
       <div className="panel-heading">
-        <p className="eyebrow">DeepSeek connection</p>
-        <h2>DeepSeek 大模型</h2>
+        <p className="eyebrow">LLM · OpenAI compatible</p>
+        <h2>大模型连接</h2>
       </div>
       <p className="llm-connection-status">
-        {status?.configured
-          ? `已配置：${status.model}`
-          : "尚未配置 DeepSeek API Key"}
+        {status?.configured ? `已配置：${status.model}` : "尚未配置大模型 API Key"}
       </p>
       <form className="action-form" onSubmit={handleSave}>
         <label>
-          模型
+          服务商
           <select
-            aria-label="DeepSeek 模型"
+            aria-label="大模型服务商"
+            value={providerId}
+            onChange={(event) => handleProviderChange(event.target.value)}
+          >
+            {LLM_PROVIDERS.map((provider) => (
+              <option key={provider.id} value={provider.id}>{provider.name}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          API 地址
+          <input
+            aria-label="API 地址"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            placeholder="https://example.com/v1"
+          />
+        </label>
+        <label>
+          模型名称
+          <input
+            aria-label="模型名称"
+            list="llm-model-options"
             value={model}
             onChange={(event) => setModel(event.target.value)}
-          >
-            <option value="deepseek-chat">deepseek-chat</option>
-            <option value="deepseek-reasoner">deepseek-reasoner</option>
-            <option value="deepseek-v4-flash">deepseek-v4-flash</option>
-            <option value="deepseek-v4-pro">deepseek-v4-pro</option>
-          </select>
+            placeholder="直接填写服务商控制台里的模型 ID"
+          />
+          <datalist id="llm-model-options">
+            {selectedProvider.models.map((item) => <option key={item} value={item} />)}
+          </datalist>
         </label>
         <label>
           API Key
           <input
-            aria-label="DeepSeek API Key"
+            aria-label="大模型 API Key"
             type="password"
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
-            placeholder={status?.api_key_configured ? "已配置，留空则不修改" : "仅保存在本地"}
+            placeholder={status?.api_key_configured ? "已配置，留空则不修改" : "仅保存在本机"}
           />
         </label>
-        <p className="llm-connection-status">API 地址：{DEEPSEEK_BASE_URL}</p>
+        {selectedProvider.note ? <p className="monitor-signal">{selectedProvider.note}</p> : null}
+        <p className="monitor-signal">
+          当前使用 OpenAI 兼容协议：工具会调用“API 地址/chat/completions”。
+          国内外主流模型、聚合网关和本地推理服务都可通过这里接入。
+        </p>
         <div className="llm-actions">
           <button className="button-primary" type="submit" disabled={busy}>
             {busy ? "处理中" : "保存配置"}

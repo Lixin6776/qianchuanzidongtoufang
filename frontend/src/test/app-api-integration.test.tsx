@@ -232,7 +232,7 @@ test("left navigation opens a tool inside the main workspace", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "大模型" }));
   expect(await screen.findByRole("region", { name: "大模型" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog", { name: "大模型" })).not.toBeInTheDocument();
-  expect(await screen.findByText("DeepSeek 大模型")).toBeInTheDocument();
+  expect(await screen.findByText("大模型连接")).toBeInTheDocument();
 });
 
 

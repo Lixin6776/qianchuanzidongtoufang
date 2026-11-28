@@ -17,7 +17,7 @@ class LlmConfigRequest(BaseModel):
 
 def _status() -> dict:
     return {
-        "provider": "deepseek",
+        "provider": "openai-compatible",
         "configured": bool(settings.llm_api_key and settings.llm_base_url and settings.llm_model),
         "base_url": settings.llm_base_url,
         "model": settings.llm_model,

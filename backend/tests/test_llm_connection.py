@@ -11,7 +11,7 @@ def test_llm_status_never_returns_api_key(client, monkeypatch):
     response = client.get("/api/llm-connection/status")
 
     assert response.status_code == 200
-    assert response.json()["provider"] == "deepseek"
+    assert response.json()["provider"] == "openai-compatible"
     assert response.json()["configured"] is True
     assert response.json()["api_key_configured"] is True
     assert "secret-key" not in response.text
