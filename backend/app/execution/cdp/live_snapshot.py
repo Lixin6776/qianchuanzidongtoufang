@@ -268,12 +268,14 @@ class LiveBoardSnapshotReader:
         room_name: str = "",
         room_id: str = "",
         timeout_seconds: float = 10,
+        auto_open_pages: bool = False,
     ) -> None:
         self.endpoint = validate_cdp_endpoint(endpoint)
         self.page_marker = page_marker
         self.room_name = (room_name or "").strip()
         self.room_id = (room_id or "").strip()
         self.timeout_seconds = timeout_seconds
+        self.auto_open_pages = auto_open_pages
 
     async def refresh_board(self, target: dict) -> None:
         """点一次大屏的「刷新数据」，避免读到未更新的缓存。"""
@@ -568,16 +570,21 @@ class LiveBoardSnapshotReader:
 
     async def _find_target(self) -> dict:
         candidates = await self._candidates()
-        # 手上有大屏页，但全是「已结束」的上一场 → 去把今天这场开出来
-        if candidates and not await self._has_live_candidate(candidates):
-            if await self._open_current_board_page():
-                fresh = await self._candidates()
-                if fresh:
-                    candidates = fresh
-        if not candidates and await self._open_board_page():
-            candidates = await self._candidates()
+        # 后台盯盘默认只使用浏览器里已经打开的页面，绝不自动点“直播大屏”。
+        # 自动开页只允许显式调试/人工连接时开启，否则页面找不到会每轮弹新 tab。
+        if self.auto_open_pages:
+            # 手上有大屏页，但全是「已结束」的上一场 → 去把今天这场开出来
+            if candidates and not await self._has_live_candidate(candidates):
+                if await self._open_current_board_page():
+                    fresh = await self._candidates()
+                    if fresh:
+                        candidates = fresh
+            if not candidates and await self._open_board_page():
+                candidates = await self._candidates()
         if not candidates:
-            raise RuntimeError(f"CDP page not found for marker: {self.page_marker}")
+            raise RuntimeError(
+                "未找到已打开的千川直播大屏；请在千川手动打开当前直播间的「直播大屏」后再读取"
+            )
         if len(candidates) == 1:
             return candidates[0]
 

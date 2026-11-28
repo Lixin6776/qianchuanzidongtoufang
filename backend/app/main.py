@@ -607,10 +607,12 @@ async def lifespan(application: FastAPI):
                 room_name=local_config.room_name(settings.live_board_room_name),
                 room_id=settings.live_board_room_id,
             )
-            url = await reader._discover_board_url()
+            candidates = await reader._candidates()
+            if not candidates:
+                return "unknown"
+            return "live" if await reader._has_live_candidate(candidates) else "not-live"
         except Exception:  # noqa: BLE001
             return "unknown"
-        return "live" if url else "not-live"
 
     async def snapshot_refresher():
         """自检用：忽略缓存，重新读一次大屏（会点「刷新数据」）。"""

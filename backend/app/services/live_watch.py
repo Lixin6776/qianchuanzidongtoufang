@@ -1932,6 +1932,8 @@ class LiveWatchService:
             except Exception:  # noqa: BLE001
                 plan = None
         async def load_spend_split():
+            if event.source == "cdp-error":
+                return None
             if self.spend_split_provider is None:
                 return None
             started_at = getattr(event, "live_started_at", None)
@@ -1953,6 +1955,8 @@ class LiveWatchService:
                 return None
 
         async def load_platform_ops():
+            if event.source == "cdp-error":
+                return None
             if self.platform_log_provider is None:
                 return None
             try:
@@ -1964,6 +1968,8 @@ class LiveWatchService:
                 return None
 
         async def load_plan_splits():
+            if event.source == "cdp-error":
+                return None
             if self.plan_split_provider is None:
                 return None
             try:

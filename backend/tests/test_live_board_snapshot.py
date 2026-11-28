@@ -176,3 +176,20 @@ async def test_close_duplicate_board_pages_keeps_only_same_room_dup():
     assert keep.closed is False        # 保留刚开的那个
     assert other_room.closed is False  # 别的场次不动
     assert other_page.closed is False  # 非大屏页不动
+
+@pytest.mark.asyncio
+async def test_find_target_never_opens_pages_when_auto_open_disabled(monkeypatch):
+    reader = LiveBoardSnapshotReader("http://127.0.0.1:9222", auto_open_pages=False)
+
+    async def no_candidates():
+        return []
+
+    async def fail_open():
+        raise AssertionError("background monitor must not open a new page")
+
+    monkeypatch.setattr(reader, "_candidates", no_candidates)
+    monkeypatch.setattr(reader, "_open_current_board_page", fail_open)
+    monkeypatch.setattr(reader, "_open_board_page", fail_open)
+
+    with pytest.raises(RuntimeError, match="未找到已打开的千川直播大屏"):
+        await reader._find_target()
