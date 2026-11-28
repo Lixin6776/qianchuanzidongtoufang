@@ -93,3 +93,15 @@ def test_doctor_api_returns_safe_diagnostic_report(client, monkeypatch):
     assert "generated_at" in payload
     assert "access_token" not in response.text.lower()
     assert "app_secret" not in response.text.lower()
+
+def test_successful_report_count_ignores_cdp_error_records():
+    from app.api.system import _successful_report_count
+
+    reports = [
+        {"source": "cdp-error", "verify_passed": False},
+        {"source": "cdp", "verify_passed": True},
+        {"source": "api", "verify_passed": True},
+        {"source": "cdp", "verify_passed": False},
+    ]
+
+    assert _successful_report_count(reports) == 2

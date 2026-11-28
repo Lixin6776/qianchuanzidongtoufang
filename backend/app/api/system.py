@@ -19,13 +19,31 @@ FRONTEND_DIST = ROOT / "frontend" / "dist"
 LOCAL_DIR = ROOT / ".local"
 
 
+def _successful_report_count(reports: list[dict]) -> int:
+    return sum(
+        1
+        for report in reports
+        if str(report.get("source") or "") not in {"", "cdp-error"}
+        and report.get("verify_passed") is not False
+    )
+
+
+def _successful_report_count(reports: list[dict]) -> int:
+    return sum(
+        1
+        for report in reports
+        if str(report.get("source") or "") not in {"", "cdp-error"}
+        and report.get("verify_passed") is not False
+    )
+
+
 @router.get("/doctor")
 async def system_doctor(request: Request, db: Annotated[Session, Depends(get_db)]) -> dict:
     cdp_status = await probe_cdp(settings.cdp_endpoint)
     service = getattr(request.app.state, "live_watch_service", None)
     store = getattr(service, "store", None)
     reports = store.list_logs(limit=500) if store is not None else []
-    report_count = store.count() if store is not None else len(reports)
+    report_count = _successful_report_count(reports)
     monitor_status = service.status() if service is not None else {}
     knowledge = KnowledgeBaseStore().overview(reports)
     return doctor.assess_deployment(
