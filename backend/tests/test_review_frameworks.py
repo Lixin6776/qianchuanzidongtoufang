@@ -1,9 +1,10 @@
 import base64
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
 from app.execution.cdp.fixture_adapter import MetricSnapshot
+from app.services.action_planner import PlanSnapshot
 from app.services.analytics import AnalyticsService, ComputedMetrics
 from app.services.live_review import build_live_review
 from app.services.material_analysis import (
@@ -320,3 +321,78 @@ def test_custom_framework_cannot_bypass_failed_data_check():
     assert review["verify_passed"] is False
     assert "数据未通过校验" in report
     assert "已暂停自定义框架自动对照" in report
+
+@pytest.mark.asyncio
+async def test_material_analysis_job_regenerates_after_framework_changes(tmp_path):
+    from types import SimpleNamespace
+
+    from app.main import run_material_analysis_job
+    from app.services.material_analysis import MaterialMetric
+
+    store = MaterialAnalysisStore(tmp_path / "materials.json")
+    store.add_if_absent(
+        {
+            "id": "old-framework-report",
+            "date": "2026-10-14",
+            "report_markdown": "旧报告",
+            "metrics": {
+                "report_schema": 5,
+                "material_count": 50,
+                "sampled_material_count": 50,
+                "total_material_spend": 28756.76,
+                "framework_mode": "default",
+                "framework_fingerprint": "",
+            },
+        }
+    )
+
+    class FakeReader:
+        def __init__(self):
+            self.calls = 0
+
+        async def read_with_total(self, _d):
+            self.calls += 1
+            return (
+                [MaterialMetric(material_id="a", name="素材A", spend=1000, roi=2.0, gmv=2000, orders=10)],
+                28756.76,
+            )
+
+    class FakeHub:
+        async def publish(self, _payload):
+            return None
+
+    class FakeFrameworkStore:
+        def active_text(self, scope):
+            assert scope == "material_review"
+            return "先核对素材消耗和 ROI"
+
+    reader = FakeReader()
+    event = SimpleNamespace(
+        metrics=ComputedMetrics(
+            roi=2.0,
+            gpm=3000,
+            spend=5000,
+            gmv=10000,
+            orders=80,
+            online_viewers=20,
+            views=5000,
+        ),
+        banner="稳定放量",
+    )
+    state = SimpleNamespace(
+        latest_plan_snapshot=PlanSnapshot(id="plan-1", name="计划一", status="active", budget=5000, roi_goal=2.5),
+        monitor_service=SimpleNamespace(latest_event=lambda: event),
+        material_analysis_store=store,
+        notification_hub=FakeHub(),
+        material_reader=reader,
+        review_framework_store=FakeFrameworkStore(),
+    )
+
+    report = await run_material_analysis_job(
+        SimpleNamespace(state=state), analysis_date=date(2026, 10, 14)
+    )
+
+    assert reader.calls == 1
+    assert report["id"] != "old-framework-report"
+    assert "自定义复盘框架对照" in report["report_markdown"]
+    assert report["metrics"]["framework_mode"] == "custom"

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -46,6 +47,13 @@ MATERIAL_CHECKS = (
     FrameworkCheck("total_material_spend", "素材总消耗", ("素材消耗", "总消耗")),
     FrameworkCheck("data_check", "数据校验", ("数据校验", "数据准确性", "校验")),
 )
+
+
+def framework_fingerprint(text: str | None) -> str:
+    value = (text or "").strip()
+    if not value:
+        return ""
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:16]
 
 
 def _clean_items(text: str, limit: int = 28) -> list[str]:

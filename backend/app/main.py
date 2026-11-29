@@ -87,7 +87,7 @@ from app.services.review_backfill import (
     missing_sessions,
     review_date_of,
 )
-from app.services.review_frameworks import ReviewFrameworkStore
+from app.services.review_frameworks import ReviewFrameworkStore, framework_fingerprint
 from app.services.site_changes import SiteChangeStore
 from app.services.watch_log_store import SqliteWatchLogStore
 
@@ -172,9 +172,20 @@ async def run_material_analysis_job(
         None,
     )
     existing_metrics = (existing.get("metrics") or {}) if existing is not None else {}
-    # 老版本报告（report_schema != 2）用的是"前 N 条明细求和当总消耗"+"最近一次盯盘读数当账户口径"，
-    # 命中就重算一次，用上服务端精确总额 + 目标日读数，算完自愈。
-    existing_is_stale = existing is not None and existing_metrics.get("report_schema") != 5
+    framework_store = getattr(application.state, "review_framework_store", None)
+    current_framework = (
+        framework_store.active_text("material_review") if framework_store is not None else None
+    )
+    current_framework_fingerprint = framework_fingerprint(current_framework)
+    existing_framework_fingerprint = str(
+        existing_metrics.get("framework_fingerprint") or ""
+    )
+    # 老版本报告或复盘框架变化时必须重算，不能继续返回旧框架生成的报告。
+    existing_is_stale = existing is not None and (
+        existing_metrics.get("report_schema") != 5
+        or existing_framework_fingerprint != current_framework_fingerprint
+    )
+
     if (
         existing is not None
         and int(existing_metrics.get("material_count", 0) or 0) > 0

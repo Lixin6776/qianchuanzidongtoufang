@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from app.services.action_planner import PlanSnapshot
 from app.services.analytics import ComputedMetrics
 from app.services.monitor import MonitorEvent
-from app.services.review_frameworks import render_framework_check
+from app.services.review_frameworks import framework_fingerprint, render_framework_check
 
 MATERIAL_ANALYSIS_PATH = (
     Path(__file__).resolve().parents[3] / ".local" / "material_analyses.json"
@@ -576,6 +576,8 @@ def build_material_analysis(
 
     metrics_payload = metrics.model_dump(mode="json") if metrics is not None else {}
     metrics_payload.update(summary)
+    metrics_payload["framework_mode"] = "custom" if custom_framework else "default"
+    metrics_payload["framework_fingerprint"] = framework_fingerprint(custom_framework)
     placement_section = _placement_view(list(materials or []), roi_target)
     material_spend = sum(max(0.0, item.spend) for item in (materials or []))
     weighted_ctr = (
@@ -667,6 +669,8 @@ def build_material_analysis(
         "created_at": now.isoformat(),
         "report_markdown": report,
         "metrics": metrics_payload,
+        "framework_mode": "custom" if custom_framework else "default",
+        "framework_fingerprint": framework_fingerprint(custom_framework),
         "materials": [item.model_dump(mode="json") for item in (materials or [])],
         "material_actions": _structured_material_actions(list(materials or []), roi_target),
     }
@@ -707,8 +711,12 @@ class MaterialAnalysisStore:
             # 否则保留旧报告，避免用更差的数据覆盖。
             new_schema = int(new_metrics.get("report_schema") or 0)
             existing_schema = int(existing_metrics.get("report_schema") or 0)
+            existing_framework = str(existing_metrics.get("framework_fingerprint") or "")
+            new_framework = str(new_metrics.get("framework_fingerprint") or "")
+            framework_changed = existing_framework != new_framework
             better = (
-                new_schema > existing_schema
+                framework_changed
+                or new_schema > existing_schema
                 or new_spend > existing_spend
                 or (new_spend == existing_spend and new_count > existing_count)
             )
