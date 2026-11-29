@@ -12,7 +12,7 @@ import time
 import uuid
 import zipfile
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import httpx
 
@@ -265,6 +265,78 @@ class WorkspaceManager:
             "updated_at": datetime.now(UTC).isoformat(),
             "code_commit": self._source_commit(),
         }
+
+    def list_backups(self, workspace_id: str) -> list[dict]:
+        self._get(workspace_id)
+        backup_dir = self.root / "backups"
+        if not backup_dir.is_dir():
+            return []
+        items = [
+            {
+                "path": str(candidate),
+                "bytes": candidate.stat().st_size,
+                "created_at": datetime.fromtimestamp(candidate.stat().st_mtime, UTC).isoformat(),
+            }
+            for candidate in backup_dir.glob(f"{workspace_id}-*.zip")
+            if candidate.is_file()
+        ]
+        return sorted(items, key=lambda item: item["created_at"], reverse=True)
+
+    def restore_workspace(self, workspace_id: str, backup_path: str | None = None) -> dict:
+        item = self._get(workspace_id)
+        if self._port_open(int(item.get("backend_port") or 0)):
+            raise ValueError("请先停止工作台再恢复备份")
+        path = self._safe_workspace_path(item)
+        selected = self._resolve_backup_path(workspace_id, backup_path)
+        safety = self.backup_workspace(workspace_id)
+        with zipfile.ZipFile(selected) as archive:
+            for member in archive.infolist():
+                name = member.filename
+                if name == "workspace.json" or name.startswith(".local/logs/"):
+                    continue
+                if not (
+                    name == "backend/qianchuan.db"
+                    or name == "backend/.env"
+                    or name.startswith(".local/")
+                ):
+                    continue
+                relative = PurePosixPath(name)
+                if relative.is_absolute() or ".." in relative.parts:
+                    raise ValueError("备份包含不安全路径，已拒绝恢复")
+                target = (path / name).resolve()
+                try:
+                    target.relative_to(path)
+                except ValueError as exc:
+                    raise ValueError("备份包含越界路径，已拒绝恢复") from exc
+                if member.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member) as source, target.open("wb") as destination:
+                    shutil.copyfileobj(source, destination)
+        return {
+            "restored": True,
+            "backup_path": str(selected),
+            "safety_backup_path": safety["path"],
+        }
+
+    def _resolve_backup_path(self, workspace_id: str, backup_path: str | None) -> Path:
+        backup_dir = (self.root / "backups").resolve()
+        if backup_path:
+            selected = Path(backup_path).resolve()
+        else:
+            backups = self.list_backups(workspace_id)
+            if not backups:
+                raise ValueError("当前工作台没有可恢复的备份")
+            selected = Path(backups[0]["path"]).resolve()
+        try:
+            selected.relative_to(backup_dir)
+        except ValueError as exc:
+            raise ValueError("备份路径不在受控备份目录内") from exc
+        if not selected.is_file() or not selected.name.startswith(workspace_id):
+            raise ValueError("找不到指定工作台备份")
+        return selected
+
 
     def delete_workspace(self, workspace_id: str) -> dict:
         item = self._get(workspace_id)

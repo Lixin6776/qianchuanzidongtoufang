@@ -969,6 +969,20 @@ export async function backupWorkspace(id: string): Promise<{
   return response.json();
 }
 
+export async function restoreWorkspace(id: string): Promise<{
+  restored: boolean;
+  backup_path: string;
+  safety_backup_path: string;
+}> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}/restore`, { method: "POST" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace restore failed");
+  }
+  return response.json();
+}
+
+
 export async function deleteWorkspace(id: string): Promise<{
   deleted: boolean;
   backup_path: string;

@@ -8,6 +8,7 @@ import {
   syncWorkspace,
   backupWorkspace,
   deleteWorkspace,
+  restoreWorkspace,
   type WorkspaceRecord,
   type WorkspaceOverview,
 } from "../lib/api";
@@ -93,6 +94,22 @@ export function WorkspaceManagerPanel() {
       setNotice(`工作台已删除，备份：${result.backup_path}`);
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : "工作台删除失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+
+  async function handleRestore(item: WorkspaceRecord) {
+    if (!window.confirm(`确定用最近备份恢复工作台「${item.name}」吗？恢复前会先备份当前数据。`)) return;
+    setBusy(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const result = await restoreWorkspace(item.id);
+      setNotice(`备份已恢复：${result.backup_path}；恢复前安全备份：${result.safety_backup_path}`);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台恢复失败。");
     } finally {
       setBusy(null);
     }
@@ -186,6 +203,14 @@ export function WorkspaceManagerPanel() {
                 onClick={() => void handleBackup(item)}
               >
                 备份
+              </button>
+              <button
+                className="button-outline"
+                type="button"
+                disabled={busy === item.id || item.status === "running"}
+                onClick={() => void handleRestore(item)}
+              >
+                恢复最近备份
               </button>
               <button
                 className="button-outline"

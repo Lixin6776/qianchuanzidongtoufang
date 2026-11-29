@@ -79,3 +79,12 @@ def delete_workspace(workspace_id: str) -> dict:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@router.post("/{workspace_id}/restore")
+def restore_workspace(workspace_id: str, backup_path: str | None = None) -> dict:
+    try:
+        return WorkspaceManager().restore_workspace(workspace_id, backup_path)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

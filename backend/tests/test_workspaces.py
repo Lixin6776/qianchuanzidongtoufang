@@ -194,3 +194,46 @@ async def test_workspace_overview_merges_live_metrics(tmp_path):
 
     assert overview[0]["live"]["roi"] == 2.1
     assert overview[0]["live"]["gpm"] == 3200
+
+def test_workspace_restore_latest_backup_creates_safety_backup(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    item = manager.create_workspace(name="恢复测试")
+    path = Path(item["path"])
+    (path / "backend").mkdir(exist_ok=True)
+    (path / ".local").mkdir(exist_ok=True)
+    (path / "backend" / "qianchuan.db").write_bytes(b"original-db")
+    (path / ".local" / "reviews.json").write_text("original", encoding="utf-8")
+    first_backup = manager.backup_workspace(item["id"])
+    (path / "backend" / "qianchuan.db").write_bytes(b"changed-db")
+    (path / ".local" / "reviews.json").write_text("changed", encoding="utf-8")
+
+    restored = manager.restore_workspace(item["id"])
+
+    assert restored["restored"] is True
+    assert Path(restored["backup_path"]).is_file()
+    assert Path(restored["safety_backup_path"]).is_file()
+    assert Path(restored["backup_path"]).resolve() == Path(first_backup["path"]).resolve()
+    assert (path / "backend" / "qianchuan.db").read_bytes() == b"original-db"
+    assert (path / ".local" / "reviews.json").read_text(encoding="utf-8") == "original"
+
+
+def test_workspace_restore_rejects_unsafe_backup_path(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    item = manager.create_workspace(name="路径测试")
+    outside = tmp_path / "outside.zip"
+    outside.write_bytes(b"not-a-backup")
+
+    try:
+        manager.restore_workspace(item["id"], str(outside))
+    except ValueError as exc:
+        assert "备份" in str(exc)
+    else:
+        raise AssertionError("unsafe backup path should be rejected")

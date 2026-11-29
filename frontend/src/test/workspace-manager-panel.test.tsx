@@ -8,6 +8,7 @@ const stopWorkspace = vi.fn();
 const syncWorkspace = vi.fn();
 const backupWorkspace = vi.fn();
 const deleteWorkspace = vi.fn();
+const restoreWorkspace = vi.fn();
 
 vi.mock("../lib/api", () => ({
   getWorkspaceOverview: (...args: unknown[]) => getWorkspaceOverview(...args),
@@ -16,7 +17,8 @@ vi.mock("../lib/api", () => ({
   stopWorkspace: (...args: unknown[]) => stopWorkspace(...args),
   syncWorkspace: (...args: unknown[]) => syncWorkspace(...args),
   backupWorkspace: (...args: unknown[]) => backupWorkspace(...args),
-  deleteWorkspace: (...args: unknown[]) => deleteWorkspace(...args)
+  deleteWorkspace: (...args: unknown[]) => deleteWorkspace(...args),
+  restoreWorkspace: (...args: unknown[]) => restoreWorkspace(...args)
 }));
 
 import { WorkspaceManagerPanel } from "../components/WorkspaceManagerPanel";
@@ -50,6 +52,11 @@ beforeEach(() => {
   deleteWorkspace.mockResolvedValue({
     deleted: true,
     backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1.zip"
+  });
+  restoreWorkspace.mockResolvedValue({
+    restored: true,
+    backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1.zip",
+    safety_backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1-safety.zip"
   });
 });
 
@@ -106,4 +113,14 @@ test("workspace lifecycle supports sync backup and delete", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "删除" }));
   await waitFor(() => expect(deleteWorkspace).toHaveBeenCalledWith("ws-1"));
+});
+
+test("workspace can restore its latest backup", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<WorkspaceManagerPanel />);
+
+  await screen.findByText("账户A-直播间1");
+  fireEvent.click(screen.getByRole("button", { name: "恢复最近备份" }));
+  await waitFor(() => expect(restoreWorkspace).toHaveBeenCalledWith("ws-1"));
+  expect(await screen.findByText(/备份已恢复/)).toBeInTheDocument();
 });
