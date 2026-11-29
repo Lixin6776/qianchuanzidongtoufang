@@ -920,6 +920,40 @@ export async function stopWorkspace(id: string): Promise<WorkspaceRecord> {
   return response.json();
 }
 
+export async function syncWorkspace(id: string): Promise<WorkspaceRecord> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}/sync`, { method: "POST" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace sync failed");
+  }
+  return response.json();
+}
+
+export async function backupWorkspace(id: string): Promise<{
+  path: string;
+  bytes: number;
+  created_at: string;
+}> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}/backup`, { method: "POST" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace backup failed");
+  }
+  return response.json();
+}
+
+export async function deleteWorkspace(id: string): Promise<{
+  deleted: boolean;
+  backup_path: string;
+}> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}`, { method: "DELETE" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace delete failed");
+  }
+  return response.json();
+}
+
 
 // --- 本机配置（直播间 / 账户）------------------------------------------------
 

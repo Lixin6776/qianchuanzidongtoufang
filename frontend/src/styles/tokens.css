@@ -3671,3 +3671,14 @@ a.button-outline {
 @media (max-width: 900px) {
   .workspace-create-card form { grid-template-columns: 1fr; }
 }
+
+.workspace-notice {
+  padding: 8px 10px;
+  border: 1px solid #cfe2f7;
+  border-radius: 7px;
+  background: #f2f8ff;
+  color: #43688e;
+  font-size: 11px;
+  line-height: 1.55;
+  word-break: break-all;
+}

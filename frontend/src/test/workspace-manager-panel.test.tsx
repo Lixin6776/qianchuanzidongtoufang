@@ -5,12 +5,18 @@ const listWorkspaces = vi.fn();
 const createWorkspace = vi.fn();
 const startWorkspace = vi.fn();
 const stopWorkspace = vi.fn();
+const syncWorkspace = vi.fn();
+const backupWorkspace = vi.fn();
+const deleteWorkspace = vi.fn();
 
 vi.mock("../lib/api", () => ({
   listWorkspaces: (...args: unknown[]) => listWorkspaces(...args),
   createWorkspace: (...args: unknown[]) => createWorkspace(...args),
   startWorkspace: (...args: unknown[]) => startWorkspace(...args),
-  stopWorkspace: (...args: unknown[]) => stopWorkspace(...args)
+  stopWorkspace: (...args: unknown[]) => stopWorkspace(...args),
+  syncWorkspace: (...args: unknown[]) => syncWorkspace(...args),
+  backupWorkspace: (...args: unknown[]) => backupWorkspace(...args),
+  deleteWorkspace: (...args: unknown[]) => deleteWorkspace(...args)
 }));
 
 import { WorkspaceManagerPanel } from "../components/WorkspaceManagerPanel";
@@ -35,6 +41,15 @@ beforeEach(() => {
   startWorkspace.mockResolvedValue({ ...workspace, status: "running", pid: 1234 });
   stopWorkspace.mockResolvedValue({ ...workspace, status: "stopped", pid: null });
   createWorkspace.mockResolvedValue(workspace);
+  syncWorkspace.mockResolvedValue({ ...workspace, code_commit: "abc123" });
+  backupWorkspace.mockResolvedValue({
+    path: "D:\\qianchuan-workspaces\\backups\\ws-1.zip",
+    bytes: 1024
+  });
+  deleteWorkspace.mockResolvedValue({
+    deleted: true,
+    backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1.zip"
+  });
 });
 
 test("workspace manager lists isolated ports and starts a workspace", async () => {
@@ -72,4 +87,20 @@ test("workspace manager creates a new isolated workspace", async () => {
       account_id: "account-2"
     })
   );
+});
+
+test("workspace lifecycle supports sync backup and delete", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  render(<WorkspaceManagerPanel />);
+
+  await screen.findByText("账户A-直播间1");
+  fireEvent.click(screen.getByRole("button", { name: "更新代码" }));
+  await waitFor(() => expect(syncWorkspace).toHaveBeenCalledWith("ws-1"));
+
+  fireEvent.click(screen.getByRole("button", { name: "备份" }));
+  await waitFor(() => expect(backupWorkspace).toHaveBeenCalledWith("ws-1"));
+  expect(await screen.findByText(/备份已生成/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "删除" }));
+  await waitFor(() => expect(deleteWorkspace).toHaveBeenCalledWith("ws-1"));
 });

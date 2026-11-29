@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import uuid
+import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -77,6 +78,8 @@ class WorkspaceManager:
             "status": "stopped",
             "pid": None,
             "created_at": datetime.now(UTC).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
+            "code_commit": self._source_commit(),
         }
         items.append(item)
         self._write(items)
@@ -176,6 +179,123 @@ class WorkspaceManager:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
             return
+
+    def sync_workspace(self, workspace_id: str) -> dict:
+        item = self._get(workspace_id)
+        if self._port_open(int(item.get("backend_port") or 0)):
+            raise ValueError("请先停止工作台再更新代码")
+        path = Path(item["path"])
+        dirty = self._workspace_git_status(path).strip()
+        if dirty:
+            raise ValueError("工作台有未提交的代码改动，已拒绝覆盖更新")
+        commit = self._source_commit()
+        self._checkout_workspace(path, commit)
+        self._copy_frontend_dist(path)
+        item["code_commit"] = commit
+        item["updated_at"] = datetime.now(UTC).isoformat()
+        self._update(item)
+        return item
+
+    def backup_workspace(self, workspace_id: str) -> dict:
+        item = self._get(workspace_id)
+        if self._port_open(int(item.get("backend_port") or 0)):
+            raise ValueError("请先停止工作台再备份")
+        path = self._safe_workspace_path(item)
+        backup_dir = self.root / "backups"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        target = backup_dir / f"{workspace_id}-{stamp}.zip"
+        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("workspace.json", json.dumps(item, ensure_ascii=False, indent=2))
+            for relative in ("backend/qianchuan.db", "backend/.env"):
+                candidate = path / relative
+                if candidate.is_file():
+                    archive.write(candidate, relative)
+            local_dir = path / ".local"
+            if local_dir.is_dir():
+                for candidate in local_dir.rglob("*"):
+                    if not candidate.is_file() or "logs" in candidate.parts:
+                        continue
+                    archive.write(candidate, str(candidate.relative_to(path)))
+        return {
+            "path": str(target),
+            "bytes": target.stat().st_size,
+            "created_at": datetime.now(UTC).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
+            "code_commit": self._source_commit(),
+        }
+
+    def delete_workspace(self, workspace_id: str) -> dict:
+        item = self._get(workspace_id)
+        if self._port_open(int(item.get("backend_port") or 0)):
+            raise ValueError("请先停止工作台再删除")
+        backup = self.backup_workspace(workspace_id)
+        path = self._safe_workspace_path(item)
+        self._remove_workspace_tree(path)
+        items = [current for current in self._read() if current.get("id") != workspace_id]
+        self._write(items)
+        return {"deleted": True, "backup_path": backup["path"]}
+
+    def _source_commit(self) -> str:
+        if not (self.source_root / ".git").exists():
+            return "unknown"
+        result = subprocess.run(
+            ["git", "-C", str(self.source_root), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        return result.stdout.strip() if result.returncode == 0 else "unknown"
+
+    def _workspace_git_status(self, path: Path) -> str:
+        if not (path / ".git").exists():
+            return ""
+        result = subprocess.run(
+            ["git", "-C", str(path), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        return result.stdout if result.returncode == 0 else "git-status-failed"
+
+    def _checkout_workspace(self, path: Path, commit: str) -> None:
+        if not (path / ".git").exists() or commit == "unknown":
+            return
+        result = subprocess.run(
+            ["git", "-C", str(path), "checkout", "--detach", commit],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        if result.returncode != 0:
+            raise ValueError("更新工作台代码失败：" + (result.stderr or result.stdout).strip())
+
+    def _remove_workspace_tree(self, path: Path) -> None:
+        self._safe_workspace_path({"path": str(path)})
+        if (self.source_root / ".git").exists():
+            result = subprocess.run(
+                ["git", "-C", str(self.source_root), "worktree", "remove", "--force", str(path)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            if result.returncode != 0:
+                raise ValueError("删除工作台目录失败：" + (result.stderr or result.stdout).strip())
+            return
+        shutil.rmtree(path, ignore_errors=True)
+
+    def _safe_workspace_path(self, item: dict) -> Path:
+        path = Path(item["path"]).resolve()
+        root = self.worktrees_dir.resolve()
+        try:
+            path.relative_to(root)
+        except ValueError as exc:
+            raise ValueError("工作台路径不在受控目录内") from exc
+        return path
 
     def _prepare_workspace(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

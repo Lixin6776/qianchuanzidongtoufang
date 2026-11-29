@@ -45,3 +45,32 @@ def stop_workspace(workspace_id: str) -> dict:
         return WorkspaceManager().stop_workspace(workspace_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+@router.post("/{workspace_id}/sync")
+def sync_workspace(workspace_id: str) -> dict:
+    try:
+        return WorkspaceManager().sync_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/{workspace_id}/backup")
+def backup_workspace(workspace_id: str) -> dict:
+    try:
+        return WorkspaceManager().backup_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/{workspace_id}")
+def delete_workspace(workspace_id: str) -> dict:
+    try:
+        return WorkspaceManager().delete_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -107,3 +107,69 @@ def test_workspace_api_lists_creates_and_starts(client, monkeypatch):
     assert created.json()["account_id"] == "account-1"
     assert started.status_code == 200
     assert started.json()["status"] == "running"
+
+def test_workspace_sync_updates_code_and_copies_frontend(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    item = manager.create_workspace(name="同步测试")
+    captured = {}
+    manager._source_commit = lambda: "abc123"
+    manager._workspace_git_status = lambda path: ""
+    manager._checkout_workspace = lambda path, commit: captured.update(
+        {"path": path, "commit": commit}
+    )
+    manager._copy_frontend_dist = lambda path: captured.update({"dist": path})
+
+    updated = manager.sync_workspace(item["id"])
+
+    assert updated["code_commit"] == "abc123"
+    assert captured["commit"] == "abc123"
+    assert captured["dist"] == Path(item["path"])
+
+
+def test_workspace_backup_contains_database_and_local_data(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    item = manager.create_workspace(name="备份测试")
+    path = Path(item["path"])
+    (path / "backend").mkdir(exist_ok=True)
+    (path / "backend" / "qianchuan.db").write_bytes(b"sqlite")
+    (path / ".local").mkdir(exist_ok=True)
+    (path / ".local" / "reviews.json").write_text("[]", encoding="utf-8")
+
+    backup = manager.backup_workspace(item["id"])
+
+    assert Path(backup["path"]).is_file()
+    assert backup["bytes"] > 0
+    import zipfile
+
+    with zipfile.ZipFile(backup["path"]) as archive:
+        names = set(archive.namelist())
+    assert "backend/qianchuan.db" in names
+    assert ".local/reviews.json" in names
+
+
+def test_workspace_delete_requires_stopped_and_removes_after_backup(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    item = manager.create_workspace(name="删除测试")
+    path = Path(item["path"])
+    (path / ".local").mkdir(exist_ok=True)
+    removed = {}
+    manager._remove_workspace_tree = lambda target: removed.update({"path": target})
+
+    result = manager.delete_workspace(item["id"])
+
+    assert result["deleted"] is True
+    assert Path(result["backup_path"]).is_file()
+    assert removed["path"] == path
+    assert manager.list_workspaces() == []

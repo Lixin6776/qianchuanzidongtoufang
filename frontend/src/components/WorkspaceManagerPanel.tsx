@@ -5,6 +5,9 @@ import {
   listWorkspaces,
   startWorkspace,
   stopWorkspace,
+  syncWorkspace,
+  backupWorkspace,
+  deleteWorkspace,
   type WorkspaceRecord
 } from "../lib/api";
 
@@ -20,6 +23,7 @@ export function WorkspaceManagerPanel() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     name: "",
     room_name: "",
@@ -63,6 +67,37 @@ export function WorkspaceManagerPanel() {
     }
   }
 
+  async function handleBackup(item: WorkspaceRecord) {
+    setBusy(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const backup = await backupWorkspace(item.id);
+      setNotice(`备份已生成：${backup.path}`);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台备份失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleDelete(item: WorkspaceRecord) {
+    if (!window.confirm(`确定删除工作台「${item.name}」吗？删除前会自动备份。`)) return;
+    setBusy(item.id);
+    setError("");
+    setNotice("");
+    try {
+      const result = await deleteWorkspace(item.id);
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      setNotice(`工作台已删除，备份：${result.backup_path}`);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台删除失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!form.name.trim()) {
@@ -105,6 +140,7 @@ export function WorkspaceManagerPanel() {
         每个工作台使用独立代码目录、数据库、.local、Chrome profile 和 CDP 端口，避免不同千川账户的数据和操作互相串用。
       </p>
       {error ? <div className="module-error">{error}</div> : null}
+      {notice ? <div className="workspace-notice">{notice}</div> : null}
 
       <div className="workspace-card-grid">
         {items.map((item) => (
@@ -125,6 +161,30 @@ export function WorkspaceManagerPanel() {
             </div>
             <p className="workspace-path">{item.path}</p>
             <div className="workspace-actions">
+              <button
+                className="button-outline"
+                type="button"
+                disabled={busy === item.id || item.status === "running"}
+                onClick={() => void run(item.id, () => syncWorkspace(item.id))}
+              >
+                更新代码
+              </button>
+              <button
+                className="button-outline"
+                type="button"
+                disabled={busy === item.id || item.status === "running"}
+                onClick={() => void handleBackup(item)}
+              >
+                备份
+              </button>
+              <button
+                className="button-outline"
+                type="button"
+                disabled={busy === item.id || item.status === "running"}
+                onClick={() => void handleDelete(item)}
+              >
+                删除
+              </button>
               {item.status === "running" ? (
                 <button
                   className="button-outline"
