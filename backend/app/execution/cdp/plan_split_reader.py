@@ -13,6 +13,18 @@ PLAN_BLOCK = re.compile(
 NUMBER = r"([0-9][0-9,]*(?:\.[0-9]+)?)"
 
 
+def find_existing_plan_list_page(pages):
+    for page in pages:
+        url = page.url or ""
+        if (
+            "qianchuan.jinritemai.com" in url
+            and "overall-prom" in url
+            and "detail" not in url
+        ):
+            return page
+    return None
+
+
 def parse_plan_splits(text: str) -> list[dict]:
     """从投放管理页正文里解析每条计划的 基础/整体 指标。"""
     lines = [l.strip() for l in text.splitlines()]
@@ -103,23 +115,9 @@ class CdpPlanSplitReader:
             browser = await playwright.chromium.connect_over_cdp(self.endpoint)
             try:
                 context = browser.contexts[0]
-                page = next(
-                    (
-                        item
-                        for item in context.pages
-                        if self.LIST_PAGE_MARKER in (item.url or "")
-                        and "detail" not in (item.url or "")
-                    ),
-                    None,
-                )
+                page = find_existing_plan_list_page(context.pages)
                 if page is None:
-                    page = await context.new_page()
-                    await page.goto(
-                        "https://qianchuan.jinritemai.com/overall-prom"
-                        f"?aavid={self.aavid}&campaignType=1",
-                        wait_until="domcontentloaded",
-                        timeout=60000,
-                    )
+                    return []
                 await page.wait_for_timeout(6000)
                 text = await page.evaluate("() => document.body.innerText")
                 return parse_plan_splits(text)
