@@ -51,6 +51,7 @@ class _MonitorCore:
         avg_online_provider: Callable[[], tuple[float | None, int]] | None = None,
         roi_target_provider: Callable[[], float | None] | None = None,
         baselines_provider: Callable[[], dict | None] | None = None,
+        framework_provider: Callable[[], str | None] | None = None,
     ) -> None:
         self._default_profile = MonitorProfile(
             version=profile_version,
@@ -72,6 +73,7 @@ class _MonitorCore:
         self.roi_target_provider = roi_target_provider
         # 判断阈值优先用「本账户历史分位」——给复盘报告算阈值用
         self.baselines_provider = baselines_provider
+        self.framework_provider = framework_provider
         self._latest_event: MonitorEvent | None = None
 
     def latest_event(self) -> MonitorEvent | None:
@@ -133,6 +135,12 @@ class _MonitorCore:
                     baselines = self.baselines_provider()
                 except Exception:  # noqa: BLE001
                     baselines = None
+            custom_framework = None
+            if self.framework_provider is not None:
+                try:
+                    custom_framework = self.framework_provider()
+                except Exception:  # noqa: BLE001
+                    custom_framework = None
             built_review = build_live_review(
                 snapshot,
                 metrics,
@@ -142,6 +150,7 @@ class _MonitorCore:
                 online_samples=samples,
                 roi_target=plan_target,
                 baselines=baselines,
+                custom_framework=custom_framework,
             )
             review = self.review_store.add_if_absent(built_review)
             # 关键：只有**这次真的新增了**复盘才通知。
@@ -187,6 +196,7 @@ class MonitorService(_MonitorCore):
         avg_online_provider: Callable[[], tuple[float | None, int]] | None = None,
         roi_target_provider: Callable[[], float | None] | None = None,
         baselines_provider: Callable[[], dict | None] | None = None,
+        framework_provider: Callable[[], str | None] | None = None,
     ) -> None:
         super().__init__(
             profile_version=profile_version,
@@ -196,6 +206,7 @@ class MonitorService(_MonitorCore):
             # 之前漏传了 roi_target_provider —— 复盘"用计划目标"那条一直没生效
             roi_target_provider=roi_target_provider,
             baselines_provider=baselines_provider,
+            framework_provider=framework_provider,
         )
         self.fixture_path = fixture_path
         self.review_store = review_store
@@ -218,6 +229,7 @@ class AsyncMonitorService(_MonitorCore):
         avg_online_provider: Callable[[], tuple[float | None, int]] | None = None,
         roi_target_provider: Callable[[], float | None] | None = None,
         baselines_provider: Callable[[], dict | None] | None = None,
+        framework_provider: Callable[[], str | None] | None = None,
     ) -> None:
         super().__init__(
             profile_version=profile_version,
@@ -227,6 +239,7 @@ class AsyncMonitorService(_MonitorCore):
             # 之前漏传了 roi_target_provider —— 复盘"用计划目标"那条一直没生效
             roi_target_provider=roi_target_provider,
             baselines_provider=baselines_provider,
+            framework_provider=framework_provider,
         )
         self.snapshot_provider = snapshot_provider
         self.review_store = review_store

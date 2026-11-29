@@ -33,6 +33,7 @@ from app.api.ops_tasks import router as ops_tasks_router
 from app.api.plans import router as plans_router
 from app.api.profiles import router as profiles_router
 from app.api.recommendations import router as recommendations_router
+from app.api.review_frameworks import router as review_frameworks_router
 from app.api.system import router as system_router
 from app.config import settings
 from app.db import Base, SessionLocal, engine
@@ -86,6 +87,7 @@ from app.services.review_backfill import (
     missing_sessions,
     review_date_of,
 )
+from app.services.review_frameworks import ReviewFrameworkStore
 from app.services.site_changes import SiteChangeStore
 from app.services.watch_log_store import SqliteWatchLogStore
 
@@ -194,6 +196,11 @@ async def run_material_analysis_job(
             if target_date < local_today and day_metrics is None
             else None
         ),
+        framework_provider=lambda: (
+            application.state.review_framework_store.active_text("material_review")
+            if getattr(application.state, "review_framework_store", None) is not None
+            else None
+        ),
     )
     feishu_notifier = getattr(application.state, "feishu_notifier", None)
     if feishu_notifier is not None:
@@ -244,6 +251,7 @@ async def run_asset_snapshot(application: FastAPI) -> dict:
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     review_store = LiveReviewStore()
+    review_framework_store = ReviewFrameworkStore()
     material_analysis_store = MaterialAnalysisStore()
     def material_detail_fallback_ad_id() -> str | None:
         """Latest known plan id, used to re-open the 投放管理 detail page."""
@@ -416,7 +424,7 @@ async def lifespan(application: FastAPI):
                 return
             if any(str(i.get("date")) == day for i in review_store.list_reviews()):
                 return  # 已经有复盘了
-            review = build_catch_up_review({**target, "date": day}, current_profile())
+            review = build_catch_up_review({**target, "date": day}, current_profile(), review_framework_store.active_text("live_review"))
             review_store.add_if_absent(review)
             content = (
                 f"**{day} 直播复盘**"
@@ -460,7 +468,7 @@ async def lifespan(application: FastAPI):
             return {"created": [], "error": "读取盯盘记录失败"}
         for session in pending:
             try:
-                review = build_catch_up_review(session, current_profile())
+                review = build_catch_up_review(session, current_profile(), review_framework_store.active_text("live_review"))
                 review_store.add_if_absent(review)
                 created.append(str(review.get("date")))
                 day = str(review.get("date") or "")
@@ -563,6 +571,7 @@ async def lifespan(application: FastAPI):
             avg_online_provider=avg_online_provider,
             roi_target_provider=plan_roi_target,
             baselines_provider=account_baselines,
+            framework_provider=lambda: review_framework_store.active_text("live_review"),
         )
     else:
 
@@ -591,6 +600,7 @@ async def lifespan(application: FastAPI):
             avg_online_provider=avg_online_provider,
             roi_target_provider=plan_roi_target,
             baselines_provider=account_baselines,
+            framework_provider=lambda: review_framework_store.active_text("live_review"),
         )
     async def session_state_provider() -> str:
         """确认「当前有没有在播的场次」。
@@ -695,6 +705,7 @@ async def lifespan(application: FastAPI):
     if settings.enable_background_jobs:
         await application.state.live_watch_service.resume_if_needed()
     application.state.material_analysis_store = material_analysis_store
+    application.state.review_framework_store = review_framework_store
     application.state.live_review_store = review_store
     application.state.ops_chat_store = ops_chat_store
     application.state.material_reader = material_reader
@@ -871,6 +882,7 @@ app.include_router(knowledge_base_router)
 app.include_router(learning_router)
 app.include_router(live_watch_router)
 app.include_router(live_reviews_router)
+app.include_router(review_frameworks_router)
 app.include_router(ops_outcome_router)
 app.include_router(material_analyses_router)
 app.include_router(material_experiments_router)

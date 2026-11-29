@@ -227,7 +227,7 @@ def snapshot_from_report(report: dict, live_started_at=None) -> MetricSnapshot:
     )
 
 
-def build_catch_up_review(session: dict, profile) -> dict:
+def build_catch_up_review(session: dict, profile, custom_framework: str | None = None) -> dict:
     """给一场漏掉的直播补一份复盘。"""
     last = session["reports"][-1]
     snapshot = snapshot_from_report(last, live_started_at=session.get("live_started_at"))
@@ -253,6 +253,7 @@ def build_catch_up_review(session: dict, profile) -> dict:
         snapshot.captured_at,
         avg_online=avg_online,
         online_samples=samples,
+        custom_framework=custom_framework,
     )
     if session.get("segment_of"):
         note = (

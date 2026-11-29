@@ -1,4 +1,5 @@
 import { ReportMessage } from "./ReportMessage";
+import { ReviewFrameworkPanel } from "./ReviewFrameworkPanel";
 
 export type MaterialAnalysis = {
   id: string;
@@ -25,6 +26,8 @@ export function MaterialAnalysisList({
           立即生成素材分析
         </button>
       </div>
+
+      <ReviewFrameworkPanel scope="material_review" />
 
       {analyses.length ? (
         analyses.map((analysis, index) => (

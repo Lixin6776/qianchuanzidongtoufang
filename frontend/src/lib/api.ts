@@ -411,6 +411,66 @@ export async function generateMaterialAnalysis() {
   return response.json();
 }
 
+// --- 自定义复盘框架 ---------------------------------------------------------
+
+export type ReviewFrameworkScope = "live_review" | "material_review";
+
+export type ReviewFrameworkOverview = {
+  scope: ReviewFrameworkScope | string;
+  label: string;
+  mode: "default" | "custom" | string;
+  active_count: number;
+  files: KnowledgeFile[];
+  notice: string;
+};
+
+export async function getReviewFramework(scope: ReviewFrameworkScope): Promise<ReviewFrameworkOverview> {
+  return cachedGet<ReviewFrameworkOverview>(`/api/review-frameworks/${scope}`);
+}
+
+export async function uploadReviewFrameworkFile(
+  scope: ReviewFrameworkScope,
+  payload: {
+    name: string;
+    content_base64: string;
+    content_type: string;
+  }
+): Promise<KnowledgeFile> {
+  const response = await fetch(`${API_BASE}/api/review-frameworks/${scope}/files`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) throw new Error("Review framework upload failed");
+  clearGetCache(`/api/review-frameworks/${scope}`, "/api/review-frameworks");
+  return response.json();
+}
+
+export async function updateReviewFrameworkFileEnabled(
+  scope: ReviewFrameworkScope,
+  id: string,
+  enabled: boolean
+): Promise<KnowledgeFile> {
+  const response = await fetch(`${API_BASE}/api/review-frameworks/${scope}/files/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled })
+  });
+  if (!response.ok) throw new Error("Review framework update failed");
+  clearGetCache(`/api/review-frameworks/${scope}`, "/api/review-frameworks");
+  return response.json();
+}
+
+export async function deleteReviewFrameworkFile(
+  scope: ReviewFrameworkScope,
+  id: string
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/review-frameworks/${scope}/files/${id}`, {
+    method: "DELETE"
+  });
+  if (!response.ok) throw new Error("Review framework delete failed");
+  clearGetCache(`/api/review-frameworks/${scope}`, "/api/review-frameworks");
+}
 export async function getMaterialExperiments() {
   const response = await fetch(`${API_BASE}/api/material-experiments`);
   if (!response.ok) throw new Error("Failed to load material experiments");

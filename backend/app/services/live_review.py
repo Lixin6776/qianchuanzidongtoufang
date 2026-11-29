@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from app.execution.cdp.fixture_adapter import MetricSnapshot
 from app.services.analytics import ComputedMetrics
 from app.services.monitor import MonitorProfile
+from app.services.review_frameworks import render_framework_check, render_framework_data_blocked
 from app.services.self_check import render_self_check, self_check, verify_data
 from app.services.thresholds import resolve_thresholds as _resolve_thresholds
 from app.services.thresholds import text_of as _threshold_text
@@ -766,6 +767,7 @@ def build_live_review(
     online_samples: int = 0,
     roi_target: float | None = None,
     baselines: dict | None = None,
+    custom_framework: str | None = None,
 ) -> dict:
     ended_at = captured_at or snapshot.captured_at
     # 优先用计划里实际的 ROI 目标（调用方传入），没有才退回策略里的配置值
@@ -918,7 +920,12 @@ def build_live_review(
 - 直播间整体观看次数：{f"{metrics.view_count:,}" if metrics.view_count else "--"}
 
 """
-        report_text = head + "\n".join(check_lines) + "\n" + render_self_check(verify_issues)
+        report_text = head + "\n".join(check_lines)
+        if custom_framework and custom_framework.strip():
+            report_text += "\n\n" + render_framework_data_blocked(
+                "live_review", "自定义复盘框架对照"
+            )
+        report_text += "\n" + render_self_check(verify_issues)
         return {
             "id": str(uuid.uuid4()),
             "date": date_text,
@@ -936,6 +943,23 @@ def build_live_review(
         metrics, cpm, ev_rate, target, _resolve_thresholds(profile, baselines)
     )
     quality_section = _quality_section(metrics, cpm, ev_rate)
+    framework_section = render_framework_check(
+        "live_review",
+        custom_framework,
+        {
+            "roi": f"{_ratio(metrics.roi)}（目标 {_ratio(target)}）",
+            "gpm": _money(metrics.gpm),
+            "cpm": _money(cpm),
+            "exposure_view_rate": _pct(ev_rate),
+            "view_conversion_rate": _pct(metrics.view_conversion_rate),
+            "spend": _money(metrics.spend),
+            "orders": f"{metrics.orders} 单",
+            "gmv": _money(metrics.gmv),
+            "online_viewers": f"{avg_online:.0f} 人" if avg_online is not None else "--",
+            "data_check": "通过（曝光、观看、点击、订单漏斗未发现倒挂）",
+        },
+        section_title="九、自定义复盘框架对照",
+    )
 
     report = f"""## 直播复盘｜{date_text}｜{room}
 
@@ -999,6 +1023,8 @@ def build_live_review(
 {similar_text}
 
 - 本场已沉淀进复盘案例库，下场复盘会自动引用本场的 ROI / GPM 作为对照基准。
+
+{framework_section}
 
 > 以上分析为只读；任何预算、出价、计划或素材执行都必须人工确认后再执行，权限以当前运营模式为准。"""
 

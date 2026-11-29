@@ -2,6 +2,7 @@ import inspect
 import json
 import statistics
 import uuid
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.services.action_planner import PlanSnapshot
 from app.services.analytics import ComputedMetrics
 from app.services.monitor import MonitorEvent
+from app.services.review_frameworks import render_framework_check
 
 MATERIAL_ANALYSIS_PATH = (
     Path(__file__).resolve().parents[3] / ".local" / "material_analyses.json"
@@ -526,6 +528,7 @@ def build_material_analysis(
     server_total_spend: float | None = None,
     day_metrics: ComputedMetrics | None = None,
     account_note: str | None = None,
+    custom_framework: str | None = None,
 ) -> dict:
     now = generated_at or datetime.now(UTC)
     analysis_date = report_date or now.astimezone().date()
@@ -574,6 +577,48 @@ def build_material_analysis(
     metrics_payload = metrics.model_dump(mode="json") if metrics is not None else {}
     metrics_payload.update(summary)
     placement_section = _placement_view(list(materials or []), roi_target)
+    material_spend = sum(max(0.0, item.spend) for item in (materials or []))
+    weighted_ctr = (
+        sum(item.ctr * max(0.0, item.spend) for item in (materials or []) if item.ctr is not None)
+        / material_spend
+        if material_spend > 0
+        and any(item.ctr is not None for item in (materials or []))
+        else None
+    )
+    weighted_conversion = (
+        sum(
+            item.conversion_rate * max(0.0, item.spend)
+            for item in (materials or [])
+            if item.conversion_rate is not None
+        )
+        / material_spend
+        if material_spend > 0
+        and any(item.conversion_rate is not None for item in (materials or []))
+        else None
+    )
+    framework_section = render_framework_check(
+        "material_review",
+        custom_framework,
+        {
+            "spend": _currency(summary["total_material_spend"]),
+            "total_material_spend": _currency(summary["total_material_spend"]),
+            "roi": _ratio(roi),
+            "gmv": _currency(metrics.gmv if metrics is not None else None),
+            "orders": metrics.orders if metrics is not None else None,
+            "ctr": f"{weighted_ctr:.2f}%" if weighted_ctr is not None else None,
+            "conversion_rate": (
+                f"{weighted_conversion:.2f}%" if weighted_conversion is not None else None
+            ),
+            "new_material_count": f"{summary['new_material_count']} 条",
+            "running_material_count": f"{summary['running_material_count']} 条",
+            "data_check": (
+                "已读取素材级明细"
+                if materials
+                else ("素材明细读取失败" if materials_error else "未读取到素材级明细")
+            ),
+        },
+        section_title="七、自定义复盘框架对照",
+    )
     report = f"""## 素材分析报告｜{analysis_date.isoformat()}
 
 ### 一、每日素材消耗概况
@@ -613,7 +658,9 @@ def build_material_analysis(
 
 - 本报告只提供素材产出和调整方向，不自动上传、替换或绑定素材。
 - 素材选择和预算调整属于账户写操作，必须先预览并由用户确认。
-- 操作执行前必须等待明确授权，可执行权限以当前运营模式为准。"""
+- 操作执行前必须等待明确授权，可执行权限以当前运营模式为准。
+
+{framework_section}"""
     return {
         "id": str(uuid.uuid4()),
         "date": analysis_date.isoformat(),
@@ -700,12 +747,19 @@ async def generate_and_publish_material_analysis(
     analysis_date: date | None = None,
     day_metrics: ComputedMetrics | None = None,
     account_note: str | None = None,
+    framework_provider: Callable[[], str | None] | None = None,
 ) -> dict:
     event = monitor_service.latest_event() if hasattr(monitor_service, "latest_event") else None
     if event is None:
         event = monitor_service.tick()
         if inspect.isawaitable(event):
             event = await event
+    custom_framework = None
+    if framework_provider is not None:
+        try:
+            custom_framework = framework_provider()
+        except Exception:  # noqa: BLE001
+            custom_framework = None
     materials = None
     previous_materials = None
     materials_error = None
@@ -738,6 +792,7 @@ async def generate_and_publish_material_analysis(
             server_total_spend=server_total_spend,
             day_metrics=day_metrics,
             account_note=account_note,
+            custom_framework=custom_framework,
         )
     )
     await hub.publish(
