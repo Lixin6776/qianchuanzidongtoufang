@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
-const listWorkspaces = vi.fn();
+const getWorkspaceOverview = vi.fn();
 const createWorkspace = vi.fn();
 const startWorkspace = vi.fn();
 const stopWorkspace = vi.fn();
@@ -10,7 +10,7 @@ const backupWorkspace = vi.fn();
 const deleteWorkspace = vi.fn();
 
 vi.mock("../lib/api", () => ({
-  listWorkspaces: (...args: unknown[]) => listWorkspaces(...args),
+  getWorkspaceOverview: (...args: unknown[]) => getWorkspaceOverview(...args),
   createWorkspace: (...args: unknown[]) => createWorkspace(...args),
   startWorkspace: (...args: unknown[]) => startWorkspace(...args),
   stopWorkspace: (...args: unknown[]) => stopWorkspace(...args),
@@ -32,12 +32,13 @@ const workspace = {
   profile_dir: "D:\\qianchuan-workspaces\\ws-1\\chrome-profile",
   url: "http://127.0.0.1:8000",
   status: "stopped",
-  pid: null
+  pid: null,
+  live: { running: true, roi: 2.1, gpm: 3200, spend: 1000, online_viewers: 30 }
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listWorkspaces.mockResolvedValue([workspace]);
+  getWorkspaceOverview.mockResolvedValue([workspace]);
   startWorkspace.mockResolvedValue({ ...workspace, status: "running", pid: 1234 });
   stopWorkspace.mockResolvedValue({ ...workspace, status: "stopped", pid: null });
   createWorkspace.mockResolvedValue(workspace);
@@ -59,6 +60,8 @@ test("workspace manager lists isolated ports and starts a workspace", async () =
   expect(screen.getByText(/8000/)).toBeInTheDocument();
   expect(screen.getAllByText(/9222/).length).toBeGreaterThan(0);
   expect(screen.getByText(/account-1/)).toBeInTheDocument();
+  expect(screen.getByText("2.10")).toBeInTheDocument();
+  expect(screen.getByText("¥3200.00")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "启动" }));
   await waitFor(() => expect(startWorkspace).toHaveBeenCalledWith("ws-1"));

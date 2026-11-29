@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from app.services.workspace_manager import WorkspaceManager
 
 
@@ -173,3 +175,22 @@ def test_workspace_delete_requires_stopped_and_removes_after_backup(tmp_path):
     assert Path(result["backup_path"]).is_file()
     assert removed["path"] == path
     assert manager.list_workspaces() == []
+
+@pytest.mark.asyncio
+async def test_workspace_overview_merges_live_metrics(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._prepare_workspace = lambda path: path.mkdir(parents=True)
+    manager._copy_frontend_dist = lambda path: None
+    manager.create_workspace(name="总览测试", room_name="直播间", account_id="acct")
+    manager._port_open = lambda port: True
+
+    async def fake_status(_item):
+        return {"roi": 2.1, "gpm": 3200, "spend": 1000, "online_viewers": 30}
+
+    manager._fetch_workspace_status = fake_status
+    overview = await manager.overview_workspaces()
+
+    assert overview[0]["live"]["roi"] == 2.1
+    assert overview[0]["live"]["gpm"] == 3200

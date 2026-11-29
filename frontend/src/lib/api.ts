@@ -883,6 +883,8 @@ export type WorkspaceRecord = {
   status: "stopped" | "starting" | "running" | "stopping" | string;
   pid?: number | null;
   created_at?: string;
+  updated_at?: string;
+  code_commit?: string;
 };
 
 export async function listWorkspaces(): Promise<WorkspaceRecord[]> {
@@ -890,6 +892,31 @@ export async function listWorkspaces(): Promise<WorkspaceRecord[]> {
   if (!response.ok) throw new Error("Failed to load workspaces");
   return response.json();
 }
+
+export type WorkspaceLiveSummary = {
+  running: boolean;
+  room_name?: string | null;
+  captured_at?: string | null;
+  session_status?: string | null;
+  roi?: number | null;
+  gpm?: number | null;
+  spend?: number | null;
+  spend_delta?: number | null;
+  online_viewers?: number | null;
+  data_quality?: { status?: string; label?: string } | Record<string, unknown>;
+};
+
+export type WorkspaceOverview = WorkspaceRecord & {
+  live?: WorkspaceLiveSummary | null;
+  live_error?: string;
+};
+
+export async function getWorkspaceOverview(): Promise<WorkspaceOverview[]> {
+  const response = await fetch(`${API_BASE}/api/workspaces/overview`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Failed to load workspace overview");
+  return response.json();
+}
+
 
 export async function createWorkspace(payload: {
   name: string;

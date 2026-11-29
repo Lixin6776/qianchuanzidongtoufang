@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import shutil
@@ -12,6 +13,8 @@ import uuid
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+
+import httpx
 
 DEFAULT_WORKSPACE_ROOT = Path(
     os.environ.get("QCA_WORKSPACE_ROOT")
@@ -179,6 +182,44 @@ class WorkspaceManager:
             os.kill(pid, signal.SIGTERM)
         except ProcessLookupError:
             return
+
+    async def overview_workspaces(self) -> list[dict]:
+        items = self.list_workspaces()
+
+        async def enrich(item: dict) -> dict:
+            result = dict(item)
+            if item.get("status") != "running":
+                result["live"] = None
+                return result
+            try:
+                result["live"] = await self._fetch_workspace_status(item)
+            except Exception as exc:  # noqa: BLE001
+                result["live"] = None
+                result["live_error"] = str(exc)[:220]
+            return result
+
+        return await asyncio.gather(*(enrich(item) for item in items))
+
+    async def _fetch_workspace_status(self, item: dict) -> dict:
+        url = self._url(item) + "/api/live-watch/status"
+        async with httpx.AsyncClient(timeout=5, trust_env=False) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            payload = response.json()
+        latest = payload.get("latest") or {}
+        return {
+            "running": bool(payload.get("running")),
+            "room_name": latest.get("room_name") or payload.get("room_name"),
+            "captured_at": latest.get("captured_at") or latest.get("created_at"),
+            "session_status": latest.get("session_status"),
+            "roi": latest.get("roi"),
+            "gpm": latest.get("gpm"),
+            "spend": latest.get("spend"),
+            "spend_delta": latest.get("spend_delta"),
+            "online_viewers": latest.get("average_online_viewers") or latest.get("online_viewers"),
+            "data_quality": latest.get("data_quality") or {},
+        }
+
 
     def sync_workspace(self, workspace_id: str) -> dict:
         item = self._get(workspace_id)

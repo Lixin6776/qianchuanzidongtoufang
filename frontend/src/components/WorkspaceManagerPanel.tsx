@@ -2,13 +2,14 @@ import { FormEvent, useEffect, useState } from "react";
 
 import {
   createWorkspace,
-  listWorkspaces,
+  getWorkspaceOverview,
   startWorkspace,
   stopWorkspace,
   syncWorkspace,
   backupWorkspace,
   deleteWorkspace,
-  type WorkspaceRecord
+  type WorkspaceRecord,
+  type WorkspaceOverview,
 } from "../lib/api";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -19,7 +20,7 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export function WorkspaceManagerPanel() {
-  const [items, setItems] = useState<WorkspaceRecord[]>([]);
+  const [items, setItems] = useState<WorkspaceOverview[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -31,13 +32,13 @@ export function WorkspaceManagerPanel() {
   });
 
   async function refresh() {
-    const next = await listWorkspaces();
+    const next = await getWorkspaceOverview();
     setItems(next);
   }
 
   useEffect(() => {
     let active = true;
-    listWorkspaces()
+    getWorkspaceOverview()
       .then((value) => {
         if (active) setItems(value);
       })
@@ -160,6 +161,15 @@ export function WorkspaceManagerPanel() {
               <span>{item.cdp_endpoint || `http://127.0.0.1:${item.cdp_port}`}</span>
             </div>
             <p className="workspace-path">{item.path}</p>
+            {item.live ? (
+              <div className="workspace-live-grid">
+                <div><span>ROI</span><strong>{item.live.roi == null ? "--" : Number(item.live.roi).toFixed(2)}</strong></div>
+                <div><span>GPM</span><strong>{item.live.gpm == null ? "--" : `¥${Number(item.live.gpm).toFixed(2)}`}</strong></div>
+                <div><span>消耗</span><strong>{item.live.spend == null ? "--" : `¥${Number(item.live.spend).toFixed(2)}`}</strong></div>
+                <div><span>在线</span><strong>{item.live.online_viewers == null ? "--" : Number(item.live.online_viewers).toFixed(0)}</strong></div>
+              </div>
+            ) : null}
+            {item.live_error ? <p className="workspace-live-error">实时数据读取失败：{item.live_error}</p> : null}
             <div className="workspace-actions">
               <button
                 className="button-outline"

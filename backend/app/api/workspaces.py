@@ -17,6 +17,11 @@ def list_workspaces() -> list[dict]:
     return WorkspaceManager().list_workspaces()
 
 
+@router.get("/overview")
+async def workspace_overview() -> list[dict]:
+    return await WorkspaceManager().overview_workspaces()
+
+
 @router.post("", status_code=201)
 def create_workspace(payload: WorkspaceCreate) -> dict:
     try:
