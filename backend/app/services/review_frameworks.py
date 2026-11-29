@@ -125,7 +125,7 @@ def render_framework_check(
             evidence = f"{matched.label}：当前报告没有读到可用数据，请人工核对。"
             missing_count += 1
         else:
-            status = "已自动核验"
+            status = "已自动填入指标"
             evidence = f"{matched.label}：{value_map[matched.key]}"
             auto_count += 1
         rows.append(f"| {item} | {status} | {evidence} |")
@@ -135,11 +135,11 @@ def render_framework_check(
             f"### {section_title}",
             "",
             (
-                "> 以下是按你上传的复盘框架逐条对照，数据校验仍然优先。系统只自动填写能从当前报告数据确定核验的指标；"
+                "> 以下是按你上传的复盘框架逐条对照，数据校验仍然优先。系统只自动填入能从当前报告确定的数据指标，不代表整条流程已自动判断；"
                 "没有数据或无法计算的条目明确标为人工复盘。"
             ),
             "",
-            f"- 自动核验：{auto_count} 项",
+            f"- 指标已填入：{auto_count} 项",
             f"- 数据缺失：{missing_count} 项",
             f"- 需人工复盘：{manual_count} 项",
             "",
