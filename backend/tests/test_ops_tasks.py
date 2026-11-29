@@ -39,3 +39,46 @@ def test_ops_task_api_create_and_update(client):
     updated = client.patch(f"/api/ops-tasks/{task_id}", json={"status": "done", "result": "已验证"})
     assert updated.status_code == 200
     assert updated.json()["status"] == "done"
+
+def test_ops_task_records_structured_outcome(db_session):
+    service = OpsTaskService(db_session)
+    item = service.create(
+        OpsTaskCreate(
+            title="验证 ROI 调整",
+            description="检查动作后的 ROI",
+            priority="high",
+            success_criteria="ROI 提升至少 0.1",
+        )
+    )
+
+    updated = service.update(
+        item.id,
+        OpsTaskUpdate(
+            status="done",
+            outcome_status="positive",
+            outcome_note="10 分钟 ROI 2.15，较动作前提升 0.15",
+        ),
+    )
+
+    outcome = updated.context["outcome"]
+    assert outcome["status"] == "positive"
+    assert "0.15" in outcome["note"]
+    assert outcome["recorded_at"]
+
+
+def test_ops_task_rejects_invalid_structured_outcome(db_session):
+    service = OpsTaskService(db_session)
+    item = service.create(OpsTaskCreate(title="验证动作"))
+    try:
+        service.update(item.id, OpsTaskUpdate(outcome_status="great"))
+    except ValueError as exc:
+        assert "outcome" in str(exc).lower()
+    else:
+        raise AssertionError("invalid outcome should be rejected")
+
+
+def test_completing_task_without_outcome_marks_inconclusive(db_session):
+    service = OpsTaskService(db_session)
+    item = service.create(OpsTaskCreate(title="人工完成任务"))
+    updated = service.update(item.id, OpsTaskUpdate(status="done"))
+    assert updated.context["outcome"]["status"] == "inconclusive"

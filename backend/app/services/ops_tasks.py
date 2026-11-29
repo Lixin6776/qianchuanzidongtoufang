@@ -12,6 +12,13 @@ from app.schemas import OpsTaskCreate, OpsTaskUpdate
 
 class OpsTaskService:
     VALID_STATUSES: ClassVar[set[str]] = {"open", "in_progress", "done", "dismissed"}
+    VALID_OUTCOMES: ClassVar[set[str]] = {
+        "pending",
+        "positive",
+        "negative",
+        "inconclusive",
+        "blocked",
+    }
 
     def __init__(self, session: Session) -> None:
         self.session = session
@@ -62,7 +69,9 @@ class OpsTaskService:
 
         return self.create(
             build_live_watch_task(
-                report, priority_index=priority_index, account_id=account_id
+                report,
+                priority_index=priority_index,
+                account_id=account_id,
             )
         )
 
@@ -75,13 +84,35 @@ class OpsTaskService:
     def update(self, task_id: str, payload: OpsTaskUpdate) -> OpsTask:
         item = self.get(task_id)
         changes = payload.model_dump(exclude_unset=True)
+        outcome_status = changes.pop("outcome_status", None)
+        outcome_note = changes.pop("outcome_note", None)
+        if outcome_status is not None and outcome_status not in self.VALID_OUTCOMES:
+            raise ValueError("Invalid decision outcome")
         if "status" in changes and changes["status"] not in self.VALID_STATUSES:
             raise ValueError("Invalid ops task status")
         for key, value in changes.items():
             setattr(item, key, value)
-        item.updated_at = datetime.now(UTC)
+        moment = datetime.now(UTC)
+        item.updated_at = moment
+        if outcome_status is not None:
+            context = dict(item.context or {})
+            context["outcome"] = {
+                "status": outcome_status,
+                "note": outcome_note or "",
+                "recorded_at": moment.isoformat(),
+            }
+            item.context = context
+        elif changes.get("status") == "done":
+            context = dict(item.context or {})
+            if not context.get("outcome"):
+                context["outcome"] = {
+                    "status": "inconclusive",
+                    "note": "任务已完成，但没有形成可验证的正负结论",
+                    "recorded_at": moment.isoformat(),
+                }
+                item.context = context
         if changes.get("status") == "done":
-            item.completed_at = datetime.now(UTC)
+            item.completed_at = moment
         elif changes.get("status") in {"open", "in_progress"}:
             item.completed_at = None
         self.session.commit()
@@ -92,6 +123,7 @@ class OpsTaskService:
     def format_feishu(item: OpsTask) -> tuple[str, str]:
         context = item.context if isinstance(item.context, dict) else {}
         decision = context.get("decision") if isinstance(context.get("decision"), dict) else {}
+        outcome = context.get("outcome") if isinstance(context.get("outcome"), dict) else {}
         scope = " / ".join(
             str(value)
             for value in (
@@ -107,6 +139,8 @@ class OpsTaskService:
             f"- 数据时间：{decision.get('captured_at') or '未记录'}\n"
             f"- 预期效果：{decision.get('expected_effect') or item.success_criteria or '未填写'}\n"
             f"- 观察窗口：{decision.get('observation_window_minutes') or 10} 分钟\n"
+            f"- 决策结果：{outcome.get('status') or '待验证'}\n"
+            f"- 结果依据：{outcome.get('note') or '未填写'}\n"
             f"- 负责人：{item.owner or '未分配'}\n"
             f"- 优先级：{item.priority}\n"
             f"- 截止时间：{due}\n"

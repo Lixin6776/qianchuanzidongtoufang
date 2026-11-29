@@ -26,6 +26,13 @@ type DecisionEvidence = {
   target?: number | string | null;
 };
 
+type DecisionOutcome = {
+  status: "pending" | "positive" | "negative" | "inconclusive" | "blocked" | string;
+  note?: string;
+  recorded_at?: string;
+};
+
+
 type DecisionContext = {
   account_id?: string;
   room_id?: string;
@@ -81,6 +88,15 @@ const FILTER_LABEL: Record<TaskFilter, string> = {
   verifying: "验证中",
   done: "已完成"
 };
+
+const OUTCOME_LABEL: Record<string, string> = {
+  pending: "待验证",
+  positive: "正向反馈",
+  negative: "负向反馈",
+  inconclusive: "结果不明确",
+  blocked: "已阻断",
+};
+
 
 type TaskUrgency = "overdue" | "due_soon" | "normal";
 
@@ -232,6 +248,8 @@ export function OpsTaskPanel({
     if (verdict === "success") {
       await updateOpsTask(task.id, {
         status: "done",
+        outcome_status: "positive",
+        outcome_note: message,
         result: `验证通过并保留动作：${message}`
       });
       return;
@@ -247,6 +265,8 @@ export function OpsTaskPanel({
     });
     await updateOpsTask(task.id, {
       status: "dismissed",
+      outcome_status: "negative",
+      outcome_note: message,
       result: `验证未通过，已生成回滚任务：${message}`
     });
   }
@@ -321,6 +341,7 @@ export function OpsTaskPanel({
               const tenMinute = formatWindow(verification?.window_10m, focusLabel);
               const thirtyMinute = formatWindow(verification?.window_30m, focusLabel);
               const decision = (task.context as { decision?: DecisionContext } | undefined)?.decision;
+              const outcome = (task.context as { outcome?: DecisionOutcome } | undefined)?.outcome;
               return (
                 <article className="strategy-card" key={task.id}>
                   <header>
@@ -346,6 +367,15 @@ export function OpsTaskPanel({
                       </span>
                     </div>
                   </header>
+                  {outcome ? (
+                    <section className={`decision-outcome decision-outcome-${outcome.status}`} aria-label="决策结果">
+                      <strong>{OUTCOME_LABEL[outcome.status] || outcome.status}</strong>
+                      <span>{outcome.note || "尚未填写结果依据"}</span>
+                      {outcome.recorded_at ? (
+                        <time>{new Date(outcome.recorded_at).toLocaleString("zh-CN")}</time>
+                      ) : null}
+                    </section>
+                  ) : null}
                   {decision ? (
                     <section className="decision-ticket" aria-label="决策单依据">
                       <div className="decision-ticket-scope">
@@ -448,8 +478,13 @@ export function OpsTaskPanel({
                         className="button-primary"
                         disabled={busy === task.id}
                         onClick={() =>
-                          void run(task.id, () => updateOpsTask(task.id, { status: "done" }))
-                        }
+                          void run(task.id, () =>
+                            updateOpsTask(task.id, {
+                              status: "done",
+                              outcome_status: "inconclusive",
+                              outcome_note: "人工标记完成，未形成明确正负结论",
+                            })
+                          )}
                         type="button"
                       >
                         标记完成

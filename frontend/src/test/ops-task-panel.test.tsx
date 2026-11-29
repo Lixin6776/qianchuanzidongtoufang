@@ -142,3 +142,24 @@ test("decision ticket shows account scope, evidence, expected effect and observa
   expect(screen.getByText(/预期：10 分钟内 ROI 改善至少 0.10/)).toBeInTheDocument();
   expect(screen.getByText(/观察窗口：10 分钟/)).toBeInTheDocument();
 });
+
+test("decision ticket displays structured outcome", async () => {
+  const loadTasks = vi.fn().mockResolvedValue([
+    task("outcome-1", {
+      title: "验证 ROI 调整",
+      status: "done",
+      context: {
+        outcome: {
+          status: "positive",
+          note: "10 分钟 ROI 2.15，较动作前提升 0.15",
+          recorded_at: "2026-11-06T08:10:00+00:00"
+        }
+      }
+    })
+  ]);
+
+  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+
+  expect(await screen.findByText("正向反馈")).toBeInTheDocument();
+  expect(screen.getByText(/10 分钟 ROI 2.15/)).toBeInTheDocument();
+});

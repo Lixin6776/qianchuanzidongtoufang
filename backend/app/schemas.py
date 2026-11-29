@@ -161,6 +161,9 @@ class OpsTaskUpdate(BaseModel):
     success_criteria: str | None = None
     stop_condition: str | None = None
     result: str | None = None
+    outcome_status: str | None = None
+    outcome_note: str | None = None
+
 
 
 class OpsTaskRead(BaseModel):

@@ -3550,3 +3550,41 @@ a.button-outline {
   .decision-ticket-details { grid-template-columns: 1fr; }
   .decision-quality { margin-left: 0; }
 }
+
+.decision-outcome {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid #dfe7f2;
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+.decision-outcome strong {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eef0f3;
+  color: #667386;
+  font-size: 10px;
+}
+.decision-outcome span {
+  flex: 1;
+  color: #536984;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.decision-outcome time { color: #8794a7; font-size: 10px; white-space: nowrap; }
+.decision-outcome-positive { border-color: #bfe4cb; background: #f1fbf4; }
+.decision-outcome-positive strong { background: #e2f5e8; color: #267447; }
+.decision-outcome-negative { border-color: #f0c7ca; background: #fff7f7; }
+.decision-outcome-negative strong { background: #fde8ea; color: #a52e36; }
+.decision-outcome-inconclusive { border-color: #eadab7; background: #fffbf2; }
+.decision-outcome-inconclusive strong { background: #fff0d1; color: #94630d; }
+.decision-outcome-blocked { border-color: #d6dce5; background: #f6f7f9; }
+.decision-outcome-blocked strong { background: #e9ebef; color: #5f6877; }
+@media (max-width: 760px) {
+  .decision-outcome { align-items: flex-start; flex-wrap: wrap; }
+  .decision-outcome time { width: 100%; }
+}
