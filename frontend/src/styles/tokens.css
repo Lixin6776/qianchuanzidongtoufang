@@ -3588,3 +3588,86 @@ a.button-outline {
   .decision-outcome { align-items: flex-start; flex-wrap: wrap; }
   .decision-outcome time { width: 100%; }
 }
+
+/* --- 多工作台隔离管理 --- */
+.workspace-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 12px;
+}
+.workspace-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #dce6f3;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #fff, #f8fbff);
+}
+.workspace-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.workspace-card header > div { display: grid; gap: 3px; }
+.workspace-card header strong { color: #213d63; font-size: 14px; }
+.workspace-card header span { color: #71849d; font-size: 11px; }
+.workspace-status {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f0f2f5;
+  color: #697588;
+  font-size: 10px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.workspace-status-running { background: #e7f7ed; color: #287348; }
+.workspace-status-starting { background: #fff3df; color: #9a660e; }
+.workspace-endpoints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.workspace-endpoints span {
+  padding: 4px 7px;
+  border: 1px solid #e1e9f4;
+  border-radius: 5px;
+  background: #f6f9fd;
+  color: #4f6785;
+  font-size: 10px;
+}
+.workspace-path {
+  margin: 0;
+  overflow: hidden;
+  color: #8391a4;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.workspace-create-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px dashed #c9d8eb;
+  border-radius: 10px;
+  background: #f9fbfe;
+}
+.workspace-create-card > div { display: grid; gap: 2px; }
+.workspace-create-card > div strong { color: #2a466d; font-size: 13px; }
+.workspace-create-card > div span { color: #7a8ba0; font-size: 11px; }
+.workspace-create-card form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+.workspace-create-card label {
+  display: grid;
+  gap: 5px;
+  color: #61758f;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .workspace-create-card form { grid-template-columns: 1fr; }
+}

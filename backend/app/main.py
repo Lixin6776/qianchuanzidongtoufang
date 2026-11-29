@@ -35,6 +35,7 @@ from app.api.profiles import router as profiles_router
 from app.api.recommendations import router as recommendations_router
 from app.api.review_frameworks import router as review_frameworks_router
 from app.api.system import router as system_router
+from app.api.workspaces import router as workspaces_router
 from app.config import settings
 from app.db import Base, SessionLocal, engine
 from app.db_schema import ensure_runtime_schema
@@ -904,6 +905,7 @@ app.include_router(local_config_router)
 app.include_router(llm_connection_router)
 app.include_router(recommendations_router)
 app.include_router(system_router)
+app.include_router(workspaces_router)
 
 
 @app.get("/health")

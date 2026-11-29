@@ -1,0 +1,47 @@
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from app.services.workspace_manager import WorkspaceManager
+
+router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
+
+
+class WorkspaceCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    room_name: str = ""
+    account_id: str = ""
+
+
+@router.get("")
+def list_workspaces() -> list[dict]:
+    return WorkspaceManager().list_workspaces()
+
+
+@router.post("", status_code=201)
+def create_workspace(payload: WorkspaceCreate) -> dict:
+    try:
+        return WorkspaceManager().create_workspace(
+            name=payload.name,
+            room_name=payload.room_name,
+            account_id=payload.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/{workspace_id}/start")
+def start_workspace(workspace_id: str) -> dict:
+    try:
+        return WorkspaceManager().start_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/{workspace_id}/stop")
+def stop_workspace(workspace_id: str) -> dict:
+    try:
+        return WorkspaceManager().stop_workspace(workspace_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

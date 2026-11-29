@@ -1,0 +1,75 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { vi } from "vitest";
+
+const listWorkspaces = vi.fn();
+const createWorkspace = vi.fn();
+const startWorkspace = vi.fn();
+const stopWorkspace = vi.fn();
+
+vi.mock("../lib/api", () => ({
+  listWorkspaces: (...args: unknown[]) => listWorkspaces(...args),
+  createWorkspace: (...args: unknown[]) => createWorkspace(...args),
+  startWorkspace: (...args: unknown[]) => startWorkspace(...args),
+  stopWorkspace: (...args: unknown[]) => stopWorkspace(...args)
+}));
+
+import { WorkspaceManagerPanel } from "../components/WorkspaceManagerPanel";
+
+const workspace = {
+  id: "ws-1",
+  name: "账户A-直播间1",
+  room_name: "直播间1",
+  account_id: "account-1",
+  path: "D:\\qianchuan-workspaces\\ws-1",
+  backend_port: 8000,
+  cdp_port: 9222,
+  profile_dir: "D:\\qianchuan-workspaces\\ws-1\\chrome-profile",
+  url: "http://127.0.0.1:8000",
+  status: "stopped",
+  pid: null
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  listWorkspaces.mockResolvedValue([workspace]);
+  startWorkspace.mockResolvedValue({ ...workspace, status: "running", pid: 1234 });
+  stopWorkspace.mockResolvedValue({ ...workspace, status: "stopped", pid: null });
+  createWorkspace.mockResolvedValue(workspace);
+});
+
+test("workspace manager lists isolated ports and starts a workspace", async () => {
+  render(<WorkspaceManagerPanel />);
+
+  expect(await screen.findByText("账户A-直播间1")).toBeInTheDocument();
+  expect(screen.getByText(/8000/)).toBeInTheDocument();
+  expect(screen.getAllByText(/9222/).length).toBeGreaterThan(0);
+  expect(screen.getByText(/account-1/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "启动" }));
+  await waitFor(() => expect(startWorkspace).toHaveBeenCalledWith("ws-1"));
+  expect(await screen.findByText("运行中")).toBeInTheDocument();
+});
+
+test("workspace manager creates a new isolated workspace", async () => {
+  render(<WorkspaceManagerPanel />);
+  await screen.findByText("账户A-直播间1");
+
+  fireEvent.change(screen.getByLabelText("工作台名称"), {
+    target: { value: "账户B-直播间2" }
+  });
+  fireEvent.change(screen.getByLabelText("直播间名称"), {
+    target: { value: "直播间2" }
+  });
+  fireEvent.change(screen.getByLabelText("千川账户 ID"), {
+    target: { value: "account-2" }
+  });
+  fireEvent.click(screen.getByRole("button", { name: "新建工作台" }));
+
+  await waitFor(() =>
+    expect(createWorkspace).toHaveBeenCalledWith({
+      name: "账户B-直播间2",
+      room_name: "直播间2",
+      account_id: "account-2"
+    })
+  );
+});

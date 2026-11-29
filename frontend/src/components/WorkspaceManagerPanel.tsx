@@ -1,0 +1,205 @@
+import { FormEvent, useEffect, useState } from "react";
+
+import {
+  createWorkspace,
+  listWorkspaces,
+  startWorkspace,
+  stopWorkspace,
+  type WorkspaceRecord
+} from "../lib/api";
+
+const STATUS_LABEL: Record<string, string> = {
+  stopped: "已停止",
+  starting: "启动中",
+  running: "运行中",
+  stopping: "停止中"
+};
+
+export function WorkspaceManagerPanel() {
+  const [items, setItems] = useState<WorkspaceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [form, setForm] = useState({
+    name: "",
+    room_name: "",
+    account_id: ""
+  });
+
+  async function refresh() {
+    const next = await listWorkspaces();
+    setItems(next);
+  }
+
+  useEffect(() => {
+    let active = true;
+    listWorkspaces()
+      .then((value) => {
+        if (active) setItems(value);
+      })
+      .catch(() => {
+        if (active) setError("工作台列表读取失败，请检查本地服务。");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function run(id: string, action: () => Promise<WorkspaceRecord>) {
+    setBusy(id);
+    setError("");
+    try {
+      const updated = await action();
+      setItems((current) =>
+        current.map((item) => (item.id === updated.id ? updated : item))
+      );
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台操作失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!form.name.trim()) {
+      setError("请填写工作台名称。");
+      return;
+    }
+    setBusy("new");
+    setError("");
+    try {
+      const created = await createWorkspace({
+        name: form.name.trim(),
+        room_name: form.room_name.trim(),
+        account_id: form.account_id.trim()
+      });
+      setItems((current) =>
+        current.some((item) => item.id === created.id)
+          ? current.map((item) => (item.id === created.id ? created : item))
+          : [...current, created]
+      );
+      setForm({ name: "", room_name: "", account_id: "" });
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台创建失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="module-loading">
+        <span className="module-spinner" aria-hidden="true" />
+        正在读取工作台…
+      </div>
+    );
+  }
+
+  return (
+    <div className="module-stack workspace-manager">
+      <p className="monitor-signal">
+        每个工作台使用独立代码目录、数据库、.local、Chrome profile 和 CDP 端口，避免不同千川账户的数据和操作互相串用。
+      </p>
+      {error ? <div className="module-error">{error}</div> : null}
+
+      <div className="workspace-card-grid">
+        {items.map((item) => (
+          <article className="workspace-card" key={item.id}>
+            <header>
+              <div>
+                <strong>{item.name}</strong>
+                <span>{item.account_id || "账户待配置"} · {item.room_name || "直播间待配置"}</span>
+              </div>
+              <em className={`workspace-status workspace-status-${item.status}`}>
+                {STATUS_LABEL[item.status] || item.status}
+              </em>
+            </header>
+            <div className="workspace-endpoints">
+              <span>后台端口 {item.backend_port}</span>
+              <span>CDP {item.cdp_port}</span>
+              <span>{item.cdp_endpoint || `http://127.0.0.1:${item.cdp_port}`}</span>
+            </div>
+            <p className="workspace-path">{item.path}</p>
+            <div className="workspace-actions">
+              {item.status === "running" ? (
+                <button
+                  className="button-outline"
+                  type="button"
+                  disabled={busy === item.id}
+                  onClick={() => void run(item.id, () => stopWorkspace(item.id))}
+                >
+                  停止
+                </button>
+              ) : (
+                <button
+                  className="button-primary"
+                  type="button"
+                  disabled={busy === item.id}
+                  onClick={() => void run(item.id, () => startWorkspace(item.id))}
+                >
+                  启动
+                </button>
+              )}
+              <button
+                className="button-outline"
+                type="button"
+                disabled={item.status !== "running"}
+                onClick={() => window.open(item.url, "_blank", "noopener,noreferrer")}
+              >
+                打开工作台
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      {!items.length ? (
+        <div className="module-empty-state">
+          <strong>还没有多工作台</strong>
+          <span>新建后会自动创建独立代码目录、端口和 Chrome profile。</span>
+        </div>
+      ) : null}
+
+      <section className="workspace-create-card">
+        <div>
+          <strong>新建工作台</strong>
+          <span>建议一个千川户对应一个工作台。</span>
+        </div>
+        <form onSubmit={(event) => void submit(event)}>
+          <label>
+            工作台名称
+            <input
+              className="form-control"
+              value={form.name}
+              onChange={(event) => setForm({ ...form, name: event.target.value })}
+              placeholder="例如：账户A-直播间1"
+            />
+          </label>
+          <label>
+            直播间名称
+            <input
+              className="form-control"
+              value={form.room_name}
+              onChange={(event) => setForm({ ...form, room_name: event.target.value })}
+            />
+          </label>
+          <label>
+            千川账户 ID
+            <input
+              className="form-control"
+              value={form.account_id}
+              onChange={(event) => setForm({ ...form, account_id: event.target.value })}
+            />
+          </label>
+          <button className="button-primary" type="submit" disabled={busy === "new"}>
+            新建工作台
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

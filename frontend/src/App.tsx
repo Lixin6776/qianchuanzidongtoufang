@@ -20,6 +20,7 @@ import { StrategyBanner, type StrategyBannerProfile } from "./components/Strateg
 import { SystemHealthPanel } from "./components/SystemHealthPanel";
 import { ThresholdPanel } from "./components/ThresholdPanel";
 import { ToolIcon } from "./components/ToolIcon";
+import { WorkspaceManagerPanel } from "./components/WorkspaceManagerPanel";
 import {
   connectMonitor,
   createActionConfirmation,
@@ -95,10 +96,11 @@ type ExecutionJob = {
   created_at: string;
 };
 
-type ToolWindow = "live_watch" | "decisions" | "tasks" | "jobs" | "llm" | "api" | "learning" | "evaluation" | "feishu" | "advanced" | "system" | "asset";
+type ToolWindow = "live_watch" | "workspaces" | "decisions" | "tasks" | "jobs" | "llm" | "api" | "learning" | "evaluation" | "feishu" | "advanced" | "system" | "asset";
 
 const tools: Array<{ id: ToolWindow; label: string }> = [
   { id: "live_watch", label: "直播盯盘" },
+  { id: "workspaces", label: "多工作台" },
   { id: "decisions", label: "投手知识库" },
   { id: "tasks", label: "运营任务" },
   { id: "jobs", label: "直播运营助手" },
@@ -342,6 +344,7 @@ export default function App() {
   }
 
   function renderWindow() {
+    if (activeWindow === "workspaces") return <WorkspaceManagerPanel />;
     if (activeWindow === "decisions") {
       // 「投手知识库」= 账户判断标准与后续运营规则沉淀
       return <ThresholdPanel />;

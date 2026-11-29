@@ -1,5 +1,6 @@
 type ToolIconName =
   | "live_watch"
+  | "workspaces"
   | "decisions"
   | "tasks"
   | "jobs"
@@ -23,6 +24,9 @@ export function ToolIcon({ name }: { name: ToolIconName }) {
     "aria-hidden": true
   };
 
+  if (name === "workspaces") {
+    return <svg {...props}><rect x="3" y="4" width="8" height="7" rx="1.5" /><rect x="13" y="4" width="8" height="7" rx="1.5" /><rect x="3" y="13" width="8" height="7" rx="1.5" /><rect x="13" y="13" width="8" height="7" rx="1.5" /></svg>;
+  }
   if (name === "live_watch") {
     return <svg {...props}><path d="M3 12h4l2.2-7 4.1 14 2.2-7H21" /></svg>;
   }

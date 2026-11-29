@@ -867,6 +867,60 @@ export async function deleteKnowledgeFile(id: string): Promise<void> {
   clearGetCache("/api/knowledge-base");
 }
 
+// --- 多工作台管理 ---------------------------------------------------------
+
+export type WorkspaceRecord = {
+  id: string;
+  name: string;
+  room_name: string;
+  account_id: string;
+  path: string;
+  backend_port: number;
+  cdp_port: number;
+  cdp_endpoint: string;
+  profile_dir: string;
+  url: string;
+  status: "stopped" | "starting" | "running" | "stopping" | string;
+  pid?: number | null;
+  created_at?: string;
+};
+
+export async function listWorkspaces(): Promise<WorkspaceRecord[]> {
+  const response = await fetch(`${API_BASE}/api/workspaces`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Failed to load workspaces");
+  return response.json();
+}
+
+export async function createWorkspace(payload: {
+  name: string;
+  room_name: string;
+  account_id: string;
+}): Promise<WorkspaceRecord> {
+  const response = await fetch(`${API_BASE}/api/workspaces`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace creation failed");
+  }
+  return response.json();
+}
+
+export async function startWorkspace(id: string): Promise<WorkspaceRecord> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}/start`, { method: "POST" });
+  if (!response.ok) throw new Error("Workspace start failed");
+  return response.json();
+}
+
+export async function stopWorkspace(id: string): Promise<WorkspaceRecord> {
+  const response = await fetch(`${API_BASE}/api/workspaces/${id}/stop`, { method: "POST" });
+  if (!response.ok) throw new Error("Workspace stop failed");
+  return response.json();
+}
+
+
 // --- 本机配置（直播间 / 账户）------------------------------------------------
 
 export type LocalConfig = {
