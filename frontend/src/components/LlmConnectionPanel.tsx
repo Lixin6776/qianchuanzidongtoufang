@@ -21,7 +21,7 @@ type LlmStatus = {
 type Props = {
   load?: () => Promise<LlmStatus>;
   save?: (config: { base_url: string; model: string; api_key: string }) => Promise<LlmStatus>;
-  test?: () => Promise<{ ok: boolean; message: string }>;
+  test?: (config?: { base_url: string; model: string; api_key: string }) => Promise<{ ok: boolean; message: string }>;
 };
 
 const DEFAULT_PROVIDER = LLM_PROVIDERS[0];
@@ -92,10 +92,14 @@ export function LlmConnectionPanel({
     setBusy(true);
     setMessage("");
     try {
-      const result = await test();
+      const result = await test({
+        base_url: baseUrl.trim(),
+        model: model.trim(),
+        api_key: apiKey
+      });
       setMessage(result.message);
-    } catch {
-      setMessage("连接失败，请先保存正确的 API Key、地址和模型。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "连接失败，请检查 API 地址、模型和 Key。");
     } finally {
       setBusy(false);
     }

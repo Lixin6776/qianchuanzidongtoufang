@@ -359,11 +359,20 @@ export async function saveLlmConnection(config: {
   return response.json();
 }
 
-export async function testLlmConnection() {
+export async function testLlmConnection(config?: {
+  base_url: string;
+  model: string;
+  api_key: string;
+}) {
   const response = await fetch(`${API_BASE}/api/llm-connection/test`, {
-    method: "POST"
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config || {})
   });
-  if (!response.ok) throw new Error("LLM connection test failed");
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(payload?.detail || "LLM connection test failed");
+  }
   return response.json();
 }
 

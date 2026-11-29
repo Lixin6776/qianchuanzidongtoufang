@@ -1,3 +1,6 @@
+from urllib.parse import urlparse
+
+import httpx
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -15,14 +18,54 @@ class LlmConfigRequest(BaseModel):
     api_key: str = ""
 
 
+class LlmTestRequest(BaseModel):
+    base_url: str | None = None
+    model: str | None = None
+    api_key: str = ""
+
+
+def _is_local_endpoint(base_url: str) -> bool:
+    host = (urlparse(base_url).hostname or "").lower()
+    return host in {"127.0.0.1", "localhost", "::1"} or host.endswith(".local")
+
+
 def _status() -> dict:
+    key_required = not _is_local_endpoint(settings.llm_base_url)
+    configured = bool(
+        settings.llm_base_url
+        and settings.llm_model
+        and (settings.llm_api_key or not key_required)
+    )
     return {
         "provider": "openai-compatible",
-        "configured": bool(settings.llm_api_key and settings.llm_base_url and settings.llm_model),
+        "configured": configured,
         "base_url": settings.llm_base_url,
         "model": settings.llm_model,
         "api_key_configured": bool(settings.llm_api_key),
+        "key_required": key_required,
     }
+
+
+def _provider_error_detail(exc: Exception) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        response = exc.response
+        message = ""
+        try:
+            payload = response.json()
+            if isinstance(payload, dict):
+                error = payload.get("error")
+                if isinstance(error, dict):
+                    message = str(error.get("message") or error.get("code") or "")
+                message = message or str(payload.get("message") or "")
+        except Exception:  # noqa: BLE001
+            message = ""
+        message = message or response.text[:220].strip()
+        return f"模型服务返回 {response.status_code}：{message or '服务拒绝请求，请检查模型和权限'}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "连接模型服务超时，请检查本机网络、代理和 API 地址"
+    if isinstance(exc, httpx.ConnectError):
+        return "无法连接模型服务，请检查 API 地址、网络和本地服务是否启动"
+    return f"模型连接失败：{type(exc).__name__}"
 
 
 @router.get("/status")
@@ -42,13 +85,32 @@ def save_llm_connection(payload: LlmConfigRequest) -> dict:
 
 
 @router.post("/test")
-async def test_llm_connection() -> dict:
-    if not settings.llm_api_key:
+async def test_llm_connection(payload: LlmTestRequest | None = None) -> dict:
+    base_url = (payload.base_url if payload and payload.base_url else settings.llm_base_url).strip()
+    model = (payload.model if payload and payload.model else settings.llm_model).strip()
+    supplied_key = payload.api_key.strip() if payload and payload.api_key else ""
+    normalized_base_url = base_url.rstrip("/")
+    saved_base_url = settings.llm_base_url.rstrip("/")
+    testing_different_provider = bool(
+        payload
+        and (payload.base_url or payload.model)
+        and (normalized_base_url != saved_base_url or model != settings.llm_model)
+    )
+    if testing_different_provider and not supplied_key and not _is_local_endpoint(base_url):
+        raise HTTPException(
+            status_code=400,
+            detail="请填写当前服务商的 API Key，不能复用旧服务商的 Key",
+        )
+    api_key = supplied_key or settings.llm_api_key
+    api_key = supplied_key or settings.llm_api_key
+    if not base_url or not model:
+        raise HTTPException(status_code=400, detail="请先填写 API 地址和模型名称")
+    if not api_key and not _is_local_endpoint(base_url):
         raise HTTPException(status_code=400, detail="请先配置大模型 API Key")
     provider = DeepSeekProvider(
-        base_url=settings.llm_base_url,
-        api_key=settings.llm_api_key,
-        model=settings.llm_model,
+        base_url=base_url,
+        api_key=api_key,
+        model=model,
     )
     try:
         await provider.complete(
@@ -56,5 +118,5 @@ async def test_llm_connection() -> dict:
             tools=[],
         )
     except Exception as exc:
-        raise HTTPException(status_code=502, detail="大模型连接失败，请检查地址、模型和 API Key") from exc
+        raise HTTPException(status_code=502, detail=_provider_error_detail(exc)) from exc
     return {"ok": True, "message": "大模型连接成功"}

@@ -87,3 +87,37 @@ test("custom provider allows arbitrary compatible endpoint and model", async () 
     })
   );
 });
+
+test("test connection uses the current unsaved form values", async () => {
+  const load = vi.fn().mockResolvedValue({
+    configured: false,
+    base_url: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    api_key_configured: false
+  });
+  const save = vi.fn();
+  const test = vi.fn().mockResolvedValue({ ok: true, message: "连接成功" });
+
+  render(<LlmConnectionPanel load={load} save={save} test={test} />);
+  await waitFor(() => expect(load).toHaveBeenCalled());
+
+  fireEvent.change(screen.getByLabelText("大模型服务商"), {
+    target: { value: "kimi" }
+  });
+  fireEvent.change(screen.getByLabelText("模型名称"), {
+    target: { value: "moonshot-v1-32k" }
+  });
+  fireEvent.change(screen.getByLabelText("大模型 API Key"), {
+    target: { value: "new-form-key" }
+  });
+  fireEvent.click(screen.getByRole("button", { name: "测试连接" }));
+
+  await waitFor(() =>
+    expect(test).toHaveBeenCalledWith({
+      base_url: "https://api.moonshot.cn/v1",
+      model: "moonshot-v1-32k",
+      api_key: "new-form-key"
+    })
+  );
+  expect(save).not.toHaveBeenCalled();
+});
