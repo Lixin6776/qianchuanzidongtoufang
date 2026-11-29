@@ -39,7 +39,9 @@ class OpsTaskService:
         self.session.refresh(item)
         return item
 
-    def create_from_live_watch(self, report: dict, priority_index: int = 0) -> OpsTask:
+    def create_from_live_watch(
+        self, report: dict, priority_index: int = 0, account_id: str | None = None
+    ) -> OpsTask:
         report_id = str(report.get("id") or "").strip()
         if not report_id:
             raise ValueError("Watch report id is required")
@@ -59,7 +61,9 @@ class OpsTaskService:
         from app.services.decision_loop import build_live_watch_task
 
         return self.create(
-            build_live_watch_task(report, priority_index=priority_index)
+            build_live_watch_task(
+                report, priority_index=priority_index, account_id=account_id
+            )
         )
 
     def get(self, task_id: str) -> OpsTask:
@@ -86,8 +90,23 @@ class OpsTaskService:
 
     @staticmethod
     def format_feishu(item: OpsTask) -> tuple[str, str]:
+        context = item.context if isinstance(item.context, dict) else {}
+        decision = context.get("decision") if isinstance(context.get("decision"), dict) else {}
+        scope = " / ".join(
+            str(value)
+            for value in (
+                decision.get("account_id"),
+                decision.get("room_name") or decision.get("room_id"),
+                decision.get("source"),
+            )
+            if value
+        )
         due = item.due_at.astimezone().strftime("%Y-%m-%d %H:%M") if item.due_at else "未设置"
         body = (
+            f"- 数据作用域：{scope or '未配置'}\n"
+            f"- 数据时间：{decision.get('captured_at') or '未记录'}\n"
+            f"- 预期效果：{decision.get('expected_effect') or item.success_criteria or '未填写'}\n"
+            f"- 观察窗口：{decision.get('observation_window_minutes') or 10} 分钟\n"
             f"- 负责人：{item.owner or '未分配'}\n"
             f"- 优先级：{item.priority}\n"
             f"- 截止时间：{due}\n"

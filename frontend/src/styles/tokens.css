@@ -3472,3 +3472,81 @@ a.button-outline {
   .review-framework-file-row { align-items: stretch; }
   .review-framework-file-actions button { flex: 1; }
 }
+
+/* --- 决策单证据与数据真实性 --- */
+.decision-ticket {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0 12px;
+  padding: 12px;
+  border: 1px solid #dce7f5;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #fbfdff, #f5f9ff);
+}
+.decision-ticket-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.decision-ticket-scope > span {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #eef4fb;
+  color: #59708d;
+  font-size: 10px;
+}
+.decision-quality {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eef0f3;
+  color: #687386;
+  font-size: 10px;
+  font-weight: 700;
+}
+.decision-quality-good { background: #e8f7ee; color: #267447; }
+.decision-quality-partial,
+.decision-quality-unconfirmed { background: #fff4e2; color: #9a650d; }
+.decision-quality-stale,
+.decision-quality-invalid { background: #ffebec; color: #a62d35; }
+.decision-ticket-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.7fr);
+  gap: 10px;
+}
+.decision-ticket-details > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid #e4ebf5;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.82);
+}
+.decision-ticket-details > div > span {
+  color: #71839b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.decision-ticket-details p {
+  margin: 0;
+  color: #435a78;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.decision-evidence-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.decision-evidence-list code {
+  padding: 4px 7px;
+  border: 1px solid #dce8f8;
+  border-radius: 5px;
+  background: #f5f9ff;
+  color: #315b92;
+  font-family: var(--font-sans);
+  font-size: 10px;
+}
+@media (max-width: 760px) {
+  .decision-ticket-details { grid-template-columns: 1fr; }
+  .decision-quality { margin-left: 0; }
+}

@@ -106,3 +106,39 @@ test("overdue tasks are marked and available in the attention filter", async () 
   expect(screen.getByText("超时任务")).toBeInTheDocument();
   expect(screen.queryByText("普通任务")).not.toBeInTheDocument();
 });
+
+test("decision ticket shows account scope, evidence, expected effect and observation window", async () => {
+  const loadTasks = vi.fn().mockResolvedValue([
+    task("decision-1", {
+      title: "执行：收缩低效消耗，争取 ROI 回到目标",
+      source_type: "live_watch",
+      source_id: "watch-1",
+      context: {
+        decision: {
+          account_id: "account-1",
+          room_id: "room-1",
+          room_name: "直播间 A",
+          session_started_at: "2026-11-06T07:00:00+00:00",
+          source: "cdp",
+          captured_at: "2026-11-06T08:00:00+00:00",
+          data_quality: { status: "good", label: "可信" },
+          expected_effect: "10 分钟内 ROI 改善至少 0.10",
+          observation_window_minutes: 10,
+          evidence: [
+            { key: "roi", label: "ROI", value: 2.0, target: 2.5 },
+            { key: "gpm", label: "GPM", value: 2000 }
+          ]
+        }
+      }
+    })
+  ]);
+
+  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+
+  expect(await screen.findByText(/账户 account-1/)).toBeInTheDocument();
+  expect(screen.getByText(/直播间 A/)).toBeInTheDocument();
+  expect(screen.getByText("数据可信")).toBeInTheDocument();
+  expect(screen.getByText("ROI 2.00 / 目标 2.50")).toBeInTheDocument();
+  expect(screen.getByText(/预期：10 分钟内 ROI 改善至少 0.10/)).toBeInTheDocument();
+  expect(screen.getByText(/观察窗口：10 分钟/)).toBeInTheDocument();
+});

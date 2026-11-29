@@ -19,6 +19,25 @@ type TaskVerification = {
   window_30m?: VerificationWindow | null;
 };
 
+type DecisionEvidence = {
+  key: string;
+  label: string;
+  value: number | string;
+  target?: number | string | null;
+};
+
+type DecisionContext = {
+  account_id?: string;
+  room_id?: string;
+  room_name?: string;
+  source?: string;
+  captured_at?: string;
+  data_quality?: { status?: string; label?: string };
+  evidence?: DecisionEvidence[];
+  expected_effect?: string;
+  observation_window_minutes?: number;
+};
+
 type OpsTask = {
   id: string;
   title: string;
@@ -94,6 +113,25 @@ function formatWindow(window: VerificationWindow | null | undefined, label: stri
       : `${delta >= 0 ? "+" : ""}${Number(delta).toFixed(2)}`;
   return `${window.target_minutes} 分钟：${label} ${Number(window.value).toFixed(2)}（${deltaText}）`;
 }
+
+function formatEvidence(item: DecisionEvidence): string {
+  const value = Number(item.value);
+  const valueText = Number.isFinite(value) ? value.toFixed(2) : String(item.value);
+  const target = item.target === null || item.target === undefined ? "" : ` / 目标 ${Number(item.target).toFixed(2)}`;
+  return `${item.label} ${valueText}${target}`;
+}
+
+function decisionQualityLabel(decision: DecisionContext): string {
+  const label = decision.data_quality?.label;
+  if (label === "可信") return "数据可信";
+  if (label) return label;
+  if (decision.data_quality?.status === "good") return "数据可信";
+  if (decision.data_quality?.status === "partial") return "字段不完整";
+  if (decision.data_quality?.status === "stale") return "数据已过期";
+  if (decision.data_quality?.status === "invalid") return "来源异常";
+  return "待校验";
+}
+
 
 export function OpsTaskPanel({
   loadTasks = getOpsTasks,
@@ -254,13 +292,13 @@ export function OpsTaskPanel({
   return (
     <div className="module-stack">
       <p className="monitor-signal">
-        任务用于把盯盘、素材、复盘和策略建议落实到负责人；账户写操作仍需人工确认。
+        决策单把盯盘、素材、复盘和策略建议收敛成可确认、可执行、可验证的动作；账户写操作仍需人工确认。
       </p>
       {error ? <div className="module-error">{error}</div> : null}
 
       <section className="module-stack">
         <div className="task-board-head">
-          <h3>任务清单</h3>
+          <h3>决策单队列</h3>
           <span>最后刷新 {lastRefreshedAt || "--"}</span>
         </div>
         <div className="task-filter-bar" role="group" aria-label="任务筛选">
@@ -282,6 +320,7 @@ export function OpsTaskPanel({
               const focusLabel = verification?.focus_label || verification?.focus_metric?.toUpperCase() || "指标";
               const tenMinute = formatWindow(verification?.window_10m, focusLabel);
               const thirtyMinute = formatWindow(verification?.window_30m, focusLabel);
+              const decision = (task.context as { decision?: DecisionContext } | undefined)?.decision;
               return (
                 <article className="strategy-card" key={task.id}>
                   <header>
@@ -307,6 +346,41 @@ export function OpsTaskPanel({
                       </span>
                     </div>
                   </header>
+                  {decision ? (
+                    <section className="decision-ticket" aria-label="决策单依据">
+                      <div className="decision-ticket-scope">
+                        <span>账户 {decision.account_id || "未配置"}</span>
+                        <span>直播间 {decision.room_name || decision.room_id || "未配置"}</span>
+                        <span>来源 {decision.source || "--"}</span>
+                        <span>数据时间 {decision.captured_at ? new Date(decision.captured_at).toLocaleString("zh-CN") : "--"}</span>
+                        <strong className={`decision-quality decision-quality-${decision.data_quality?.status || "unknown"}`}>
+                          {decisionQualityLabel(decision)}
+                        </strong>
+                      </div>
+                      <div className="decision-ticket-details">
+                        <div>
+                          <span>证据</span>
+                          <div className="decision-evidence-list">
+                            {decision.evidence?.length ? (
+                              decision.evidence.map((item) => (
+                                <code key={item.key}>{formatEvidence(item)}</code>
+                              ))
+                            ) : (
+                              <small>暂无可核对指标</small>
+                            )}
+                          </div>
+                        </div>
+                        <div>
+                          <span>预期效果</span>
+                          <p>预期：{decision.expected_effect || "未填写"}</p>
+                        </div>
+                        <div>
+                          <span>观察窗口</span>
+                          <p>观察窗口：{decision.observation_window_minutes || 10} 分钟</p>
+                        </div>
+                      </div>
+                    </section>
+                  ) : null}
                   {task.description ? <p>{task.description}</p> : null}
                   <div className="execution-meta">
                     <span>

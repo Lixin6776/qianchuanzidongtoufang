@@ -4,8 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.db import get_db
 from app.schemas import OpsTaskCreate, OpsTaskRead, OpsTaskUpdate
+from app.services import local_config
 from app.services.decision_loop import compute_task_verification
 from app.services.ops_tasks import OpsTaskService
 
@@ -61,7 +63,11 @@ def create_task_from_live_watch(
         raise HTTPException(status_code=404, detail="Live watch report not found")
     service = OpsTaskService(db)
     try:
-        task = service.create_from_live_watch(report, priority_index)
+        task = service.create_from_live_watch(
+            report,
+            priority_index,
+            account_id=local_config.aavid(settings.aavid),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     reports = request.app.state.live_watch_service.store.list_logs(limit=5000)

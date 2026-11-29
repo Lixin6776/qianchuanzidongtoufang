@@ -296,11 +296,32 @@ def _success_and_stop(report: dict, focus_metric: str, baseline: dict) -> tuple[
     return success, stop
 
 
+def _decision_evidence(baseline: dict) -> list[dict]:
+    fields = (
+        ("roi", "ROI", baseline.get("roi"), baseline.get("roi_target")),
+        ("gpm", "GPM", baseline.get("gpm"), None),
+        ("spend_delta", "近5分钟消耗", baseline.get("spend_delta"), None),
+        ("cpm", "CPM", baseline.get("cpm"), None),
+        ("assist_share", "追投/调控占比", baseline.get("assist_share"), None),
+        ("average_online_viewers", "平均在线", baseline.get("average_online_viewers"), None),
+    )
+    evidence: list[dict] = []
+    for key, label, value, target in fields:
+        if value is None:
+            continue
+        item = {"key": key, "label": label, "value": value}
+        if target is not None:
+            item["target"] = target
+        evidence.append(item)
+    return evidence
+
+
 def build_live_watch_task(
     report: dict,
     *,
     now: datetime | None = None,
     priority_index: int = 0,
+    account_id: str | None = None,
 ) -> OpsTaskCreate:
     """把一份盯盘报表转成带基线、验证窗口和止损条件的运营任务。"""
     moment = (now or datetime.now(UTC)).astimezone(UTC)
@@ -355,6 +376,19 @@ def build_live_watch_task(
         else "medium"
     )
     action_title = str(top_action.get("action_title") or action)
+    observation_window_minutes = int(top_action.get("verify_minutes") or 10)
+    decision = {
+        "account_id": account_id or report.get("aavid") or report.get("account_id") or "",
+        "room_id": report.get("live_room_id"),
+        "room_name": report.get("room_name"),
+        "session_started_at": report.get("live_started_at"),
+        "source": report.get("source"),
+        "captured_at": baseline.get("captured_at"),
+        "data_quality": dict(quality),
+        "evidence": _decision_evidence(baseline),
+        "expected_effect": success,
+        "observation_window_minutes": observation_window_minutes,
+    }
     steps = [str(step) for step in top_action.get("steps") or [] if str(step).strip()]
     payload = OpsTaskCreate(
         title=f"执行：{_short(action_title)}",
@@ -392,6 +426,7 @@ def build_live_watch_task(
             "room_name": report.get("room_name"),
             "verification_windows_minutes": list(_WINDOWS),
             "data_quality": quality,
+            "decision": decision,
         },
     )
     return payload

@@ -207,3 +207,21 @@ def test_create_from_live_watch_is_idempotent_per_priority(db_session):
     assert first.id == first_again.id
     assert first.context["priority_index"] == 0
     assert second.context["priority_index"] == 1
+
+def test_live_watch_task_persists_data_truth_and_decision_evidence():
+    payload = build_live_watch_task(_report(), now=NOW, account_id="account-1")
+
+    decision = payload.context["decision"]
+    assert decision["account_id"] == "account-1"
+    assert decision["room_id"] == "room-1"
+    assert decision["room_name"] == "直播间 A"
+    assert decision["session_started_at"] == SESSION.isoformat()
+    assert decision["source"] == "cdp"
+    assert decision["captured_at"] == NOW.isoformat()
+    assert decision["data_quality"]["status"] == "good"
+    assert decision["expected_effect"] == payload.success_criteria
+    assert decision["observation_window_minutes"] == 10
+    evidence = {item["key"]: item for item in decision["evidence"]}
+    assert evidence["roi"]["value"] == 2.0
+    assert evidence["roi"]["target"] == 2.5
+    assert evidence["gpm"]["value"] == 2000.0
