@@ -21,12 +21,35 @@ const STATUS_LABEL: Record<string, string> = {
   stopping: "停止中"
 };
 
-export function WorkspaceManagerPanel() {
+function formatDataAge(value?: string | null): string {
+  if (!value) return "--";
+  const stamp = new Date(value).getTime();
+  if (Number.isNaN(stamp)) return "--";
+  const minutes = Math.max(0, Math.floor((Date.now() - stamp) / 60_000));
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes} 分钟前`;
+  return `${Math.floor(minutes / 60)} 小时前`;
+}
+
+function formatQuality(quality: unknown): string {
+  const value = quality && typeof quality === "object" ? quality as { label?: string; status?: string } : {};
+  if (value.label) return value.label;
+  if (value.status === "good") return "可信";
+  if (value.status === "partial") return "字段不完整";
+  if (value.status === "stale") return "已过期";
+  if (value.status === "invalid") return "来源异常";
+  return "待校验";
+}
+
+
+export function WorkspaceManagerPanel({ refreshMs = 30_000 }: { refreshMs?: number }) {
   const [items, setItems] = useState<WorkspaceOverview[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState("");
   const [importForm, setImportForm] = useState({
     name: "",
     path: "",
@@ -42,26 +65,39 @@ export function WorkspaceManagerPanel() {
   });
 
   async function refresh() {
-    const next = await getWorkspaceOverview();
-    setItems(next);
+    setRefreshing(true);
+    try {
+      const next = await getWorkspaceOverview();
+      setItems(next);
+      setLastUpdatedAt(new Date().toLocaleTimeString("zh-CN"));
+      setError("");
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   useEffect(() => {
     let active = true;
-    getWorkspaceOverview()
-      .then((value) => {
-        if (active) setItems(value);
-      })
-      .catch(() => {
+    const load = async () => {
+      try {
+        const value = await getWorkspaceOverview();
+        if (!active) return;
+        setItems(value);
+        setLastUpdatedAt(new Date().toLocaleTimeString("zh-CN"));
+        setError("");
+      } catch {
         if (active) setError("工作台列表读取失败，请检查本地服务。");
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    };
+    void load();
+    const timer = refreshMs > 0 ? window.setInterval(load, refreshMs) : null;
     return () => {
       active = false;
+      if (timer !== null) window.clearInterval(timer);
     };
-  }, []);
+  }, [refreshMs]);
 
   async function run(id: string, action: () => Promise<WorkspaceRecord>) {
     setBusy(id);
@@ -201,6 +237,41 @@ export function WorkspaceManagerPanel() {
       </p>
       {error ? <div className="module-error">{error}</div> : null}
       {notice ? <div className="workspace-notice">{notice}</div> : null}
+
+      <div className="workspace-overview-head">
+        <div>
+          <strong>跨工作台总览</strong>
+          <span>只做显式对比，不合并各账户的 ROI、阈值和操作上下文。最后刷新 {lastUpdatedAt || "--"}</span>
+        </div>
+        <button className="button-outline" type="button" disabled={refreshing} onClick={() => void refresh()}>
+          {refreshing ? "刷新中" : "刷新总览"}
+        </button>
+      </div>
+
+      {items.length ? (
+        <div className="workspace-comparison-wrap">
+          <table className="workspace-comparison-table">
+            <thead>
+              <tr><th>工作台</th><th>状态</th><th>ROI</th><th>GPM</th><th>消耗</th><th>在线</th><th>数据时间</th><th>数据质量</th></tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={`compare-${item.id}`}>
+                  <td><strong>{item.name}</strong><small>{item.account_id || "账户待配置"} · {item.room_name || "直播间待配置"}</small></td>
+                  <td>{STATUS_LABEL[item.status] || item.status}</td>
+                  <td>{item.live?.roi == null ? "--" : Number(item.live.roi).toFixed(2)}</td>
+                  <td>{item.live?.gpm == null ? "--" : `¥${Number(item.live.gpm).toFixed(2)}`}</td>
+                  <td>{item.live?.spend == null ? "--" : `¥${Number(item.live.spend).toFixed(2)}`}</td>
+                  <td>{item.live?.online_viewers == null ? "--" : Number(item.live.online_viewers).toFixed(0)}</td>
+                  <td>{formatDataAge(item.live?.captured_at)}</td>
+                  <td>{formatQuality(item.live?.data_quality)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
 
       <div className="workspace-card-grid">
         {items.map((item) => (

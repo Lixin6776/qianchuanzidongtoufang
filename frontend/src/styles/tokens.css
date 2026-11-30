@@ -3741,3 +3741,46 @@ a.button-outline {
 @media (max-width: 900px) {
   .workspace-import-card form { grid-template-columns: 1fr; }
 }
+
+.workspace-overview-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.workspace-overview-head > div { display: grid; gap: 3px; }
+.workspace-overview-head strong { color: #244268; font-size: 14px; }
+.workspace-overview-head span { color: #74869d; font-size: 11px; line-height: 1.55; }
+.workspace-comparison-wrap {
+  overflow-x: auto;
+  border: 1px solid #dde7f3;
+  border-radius: 10px;
+  background: #fff;
+}
+.workspace-comparison-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+.workspace-comparison-table th {
+  padding: 9px 10px;
+  border-bottom: 1px solid #e2eaf4;
+  background: #f5f9fe;
+  color: #6d8099;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+.workspace-comparison-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #edf2f7;
+  color: #3f5675;
+  white-space: nowrap;
+}
+.workspace-comparison-table td strong { display: block; color: #2d496e; font-size: 11px; }
+.workspace-comparison-table td small { display: block; margin-top: 2px; color: #8492a5; font-size: 9px; }
+@media (max-width: 760px) {
+  .workspace-overview-head { flex-direction: column; }
+  .workspace-overview-head button { width: 100%; }
+}

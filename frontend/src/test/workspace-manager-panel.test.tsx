@@ -37,7 +37,15 @@ const workspace = {
   url: "http://127.0.0.1:8000",
   status: "stopped",
   pid: null,
-  live: { running: true, roi: 2.1, gpm: 3200, spend: 1000, online_viewers: 30 }
+  live: {
+    running: true,
+    roi: 2.1,
+    gpm: 3200,
+    spend: 1000,
+    online_viewers: 30,
+    captured_at: "2026-11-30T09:00:00+08:00",
+    data_quality: { status: "good", label: "可信" }
+  }
 };
 
 beforeEach(() => {
@@ -72,21 +80,23 @@ beforeEach(() => {
 test("workspace manager lists isolated ports and starts a workspace", async () => {
   render(<WorkspaceManagerPanel />);
 
-  expect(await screen.findByText("账户A-直播间1")).toBeInTheDocument();
+  expect((await screen.findAllByText("账户A-直播间1")).length).toBeGreaterThan(0);
   expect(screen.getByText(/8000/)).toBeInTheDocument();
   expect(screen.getAllByText(/9222/).length).toBeGreaterThan(0);
-  expect(screen.getByText(/account-1/)).toBeInTheDocument();
-  expect(screen.getByText("2.10")).toBeInTheDocument();
-  expect(screen.getByText("¥3200.00")).toBeInTheDocument();
+  expect(screen.getAllByText(/account-1/).length).toBeGreaterThan(0);
+  expect(screen.getAllByText("2.10").length).toBeGreaterThan(0);
+  expect(screen.getAllByText("¥3200.00").length).toBeGreaterThan(0);
+  expect(screen.getByText("跨工作台总览")).toBeInTheDocument();
+  expect(screen.getByText("可信")).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "启动" }));
   await waitFor(() => expect(startWorkspace).toHaveBeenCalledWith("ws-1"));
-  expect(await screen.findByText("运行中")).toBeInTheDocument();
+  expect((await screen.findAllByText("运行中")).length).toBeGreaterThan(0);
 });
 
 test("workspace manager creates a new isolated workspace", async () => {
   render(<WorkspaceManagerPanel />);
-  await screen.findByText("账户A-直播间1");
+  await screen.findAllByText("账户A-直播间1");
 
   fireEvent.change(screen.getByLabelText("工作台名称"), {
     target: { value: "账户B-直播间2" }
@@ -112,7 +122,7 @@ test("workspace lifecycle supports sync backup and delete", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<WorkspaceManagerPanel />);
 
-  await screen.findByText("账户A-直播间1");
+  await screen.findAllByText("账户A-直播间1");
   fireEvent.click(screen.getByRole("button", { name: "更新代码" }));
   await waitFor(() => expect(syncWorkspace).toHaveBeenCalledWith("ws-1"));
 
@@ -128,7 +138,7 @@ test("workspace can restore its latest backup", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<WorkspaceManagerPanel />);
 
-  await screen.findByText("账户A-直播间1");
+  await screen.findAllByText("账户A-直播间1");
   fireEvent.click(screen.getByRole("button", { name: "恢复最近备份" }));
   await waitFor(() => expect(restoreWorkspace).toHaveBeenCalledWith("ws-1"));
   expect(await screen.findByText(/备份已恢复/)).toBeInTheDocument();
@@ -137,7 +147,7 @@ test("workspace can restore its latest backup", async () => {
 test("workspace manager imports an existing workspace without deleting its files", async () => {
   render(<WorkspaceManagerPanel />);
 
-  await screen.findByText("账户A-直播间1");
+  await screen.findAllByText("账户A-直播间1");
   fireEvent.change(screen.getByLabelText("已有工作台路径"), {
     target: { value: "D:\\old-workspace" }
   });
@@ -156,4 +166,13 @@ test("workspace manager imports an existing workspace without deleting its files
       account_id: ""
     })
   );
+});
+
+
+test("workspace overview can refresh manually", async () => {
+  render(<WorkspaceManagerPanel refreshMs={0} />);
+  await screen.findAllByText("账户A-直播间1");
+  expect(getWorkspaceOverview).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "刷新总览" }));
+  await waitFor(() => expect(getWorkspaceOverview).toHaveBeenCalledTimes(2));
 });
