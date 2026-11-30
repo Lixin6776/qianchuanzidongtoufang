@@ -769,7 +769,11 @@ export async function stopLiveWatch(): Promise<LiveWatchStatus> {
   return response.json();
 }
 
-export async function tickLiveWatch(): Promise<LiveWatchReport> {
+export type LiveWatchTickResult =
+  | LiveWatchReport
+  | { session_state: "not-live"; status: "not-live"; message: string; tick_at: string };
+
+export async function tickLiveWatch(): Promise<LiveWatchTickResult> {
   const response = await fetch(`${API_BASE}/api/live-watch/tick`, { method: "POST" });
   if (!response.ok) throw new Error("Failed to run live watch tick");
   return response.json();

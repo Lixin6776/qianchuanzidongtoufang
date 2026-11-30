@@ -107,7 +107,10 @@ export function LiveWatchPanel() {
     setBusy(true);
     setNotice("");
     try {
-      await tickLiveWatch();
+      const result = await tickLiveWatch();
+      if ("session_state" in result && result.session_state === "not-live") {
+        setNotice(result.message);
+      }
       setStatus(await getLiveWatchStatus());
       setSecondsLeft(intervalRef.current);
     } catch {

@@ -504,3 +504,33 @@ def test_cdp_error_keeps_last_good_metrics_and_does_not_guess_live_ended(tmp_pat
     # 读失败本身不能证明直播结束，必须保留上一份场次状态
     assert report["session_status"] == "active"
     assert not service._pending_stop_reason
+
+
+def test_not_live_tick_skips_invalid_report_and_failure_count(tmp_path):
+    sent: list = []
+    hub = _Hub()
+
+    async def notifier(title, body):
+        sent.append(title)
+
+    async def not_live():
+        return "not-live"
+
+    store = SqliteWatchLogStore(tmp_path / "w.sqlite3", tmp_path / "none.json")
+    service = LiveWatchService(
+        _FakeMonitor(_broken_event()),
+        hub,
+        store=store,
+        session_state_provider=not_live,
+        alert_notifier=notifier,
+        state_path=tmp_path / "state.json",
+    )
+
+    result = asyncio.run(service.tick_once())
+
+    assert result["session_state"] == "not-live"
+    assert "未开播" in result["message"]
+    assert store.list_logs(limit=10) == []
+    assert service._consecutive_failures == 0
+    assert service._last_error == ""
+    assert sent == []

@@ -1870,6 +1870,7 @@ class LiveWatchService:
         event = self.monitor_service.tick()
         if hasattr(event, "__await__"):
             event = await event
+        previous_session_state = self._session_state
         if self.session_state_provider is not None:
             if event.source == "cdp-error":
                 try:
@@ -1880,6 +1881,24 @@ class LiveWatchService:
                 self._session_state = "not-live"
             else:
                 self._session_state = "live"
+        if event.source == "cdp-error" and self._session_state == "not-live":
+            # 未开播不是数据故障：不写 cdp-error 报表，也不累计失败次数。
+            now = datetime.now(UTC)
+            self._last_run = now
+            self._last_error = ""
+            self._consecutive_failures = 0
+            self._resume_gap_seconds = 0
+            self._tick_count += 1
+            self._write_state(True)
+            message = "当前直播间未开播，未生成盯盘报表；开播后再点「立即读取」。"
+            if previous_session_state != "not-live":
+                await self._publish_notice(message)
+            return {
+                "session_state": "not-live",
+                "status": "not-live",
+                "message": message,
+                "tick_at": now.isoformat(),
+            }
         history = [log for log in self.store.list_logs(limit=10)][::-1]
         baseline_history = self.store.list_logs(limit=400)[::-1]
         if event.source == "cdp-error":
