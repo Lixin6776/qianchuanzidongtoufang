@@ -124,6 +124,18 @@ function overallTone(report: LiveWatchReport | null): Tone {
   return "success";
 }
 
+function sessionStateLabel(state: string | undefined) {
+  if (state === "live") return "开播中";
+  if (state === "not-live") return "未开播";
+  return "状态待确认";
+}
+
+function sessionStateTone(state: string | undefined): Tone {
+  if (state === "live") return "success";
+  if (state === "not-live") return "muted";
+  return "warning";
+}
+
 function toneLabel(tone: Tone) {
   if (tone === "danger") return "立即处理";
   if (tone === "warning") return "需要关注";
@@ -461,6 +473,9 @@ export function LiveStatusCard({
         </div>
         <div className="live-status-meta">
           <span className="live-status-source">{dataSourceInterrupted ? "数据源中断" : report?.source ? report.source.toUpperCase() : "WAIT"}</span>
+          <span className={`live-status-badge live-status-badge-${sessionStateTone(status?.session_state)}`}>
+            {sessionStateLabel(status?.session_state)}
+          </span>
           <span className={`live-status-badge live-status-badge-${tone}`}>{badgeLabel}</span>
           <time>{loading ? "读取中" : `${isEnded ? "最后更新" : "更新于"} ${formatTime(observedAt)}`}</time>
         </div>

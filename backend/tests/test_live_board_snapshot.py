@@ -5,6 +5,7 @@ import pytest
 from app.execution.cdp.live_snapshot import (
     LiveBoardSnapshotReader,
     _room_name,
+    classify_session_state,
     parse_live_board_text,
 )
 
@@ -210,5 +211,56 @@ def test_board_discovery_url_uses_configured_advertiser_when_material_url_missin
 
     url = reader._board_discovery_target("2026-11-30")
 
+    assert "/uni-prom?" in url
     assert "aavid=1882095537817612" in url
-    assert "dateRange=2026-11-30%2C2026-11-30" in url
+    assert "dr=2026-11-30%2C2026-11-30" in url
+
+
+def test_classify_session_state_distinguishes_live_not_live_and_unknown():
+    assert classify_session_state(
+        "投放管理\n直播间未开播\n设置直播规划",
+        "https://qianchuan.jinritemai.com/uni-prom?aavid=1",
+    ) == "not-live"
+    assert classify_session_state(
+        "直播大屏\n直播中 2小时\n综合成本(元)\n100",
+        "https://qianchuan.jinritemai.com/board-next?live_room_id=1",
+    ) == "live"
+    assert classify_session_state(
+        "登录\n选择账户",
+        "https://qianchuan.jinritemai.com/login",
+    ) == "unknown"
+
+
+def test_reader_filters_qianchuan_pages_by_advertiser_id():
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="1882095537817612",
+    )
+    assert reader._matches_advertiser(
+        "https://qianchuan.jinritemai.com/uni-prom?aavid=1882095537817612"
+    ) is True
+    assert reader._matches_advertiser(
+        "https://qianchuan.jinritemai.com/uni-prom?aavid=1873104018827399"
+    ) is False
+    assert reader._matches_advertiser(
+        "https://qianchuan.jinritemai.com/uni-prom"
+    ) is False
+
+
+def test_board_discovery_prefers_configured_advertiser_over_stale_material_cache(monkeypatch):
+    from app.execution.cdp import material_reader
+
+    class _StalePath:
+        def read_text(self, encoding="utf-8"):
+            return "https://qianchuan.jinritemai.com/uni-prom/detail?aavid=1873104018827399"
+
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="1882095537817612",
+    )
+    monkeypatch.setattr(material_reader, "MATERIAL_PAGE_URL_PATH", _StalePath())
+
+    url = reader._board_discovery_target("2026-11-30")
+
+    assert "aavid=1882095537817612" in url
+    assert "aavid=1873104018827399" not in url

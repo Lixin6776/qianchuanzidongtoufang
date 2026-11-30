@@ -251,6 +251,29 @@ def parse_live_board_text(
     )
 
 
+def classify_session_state(text: str, url: str = "") -> str:
+    """Classify live state from trusted Qianchuan page text.
+
+    Missing a live-board tab is not enough to call a room offline. Prefer an
+    explicit "直播间未开播" marker, then structural live-board/live markers;
+    otherwise return unknown instead of guessing.
+    """
+    page_url = str(url or "").lower()
+    body = str(text or "").replace("\u200b", "")
+    lines = [line.strip() for line in body.splitlines() if line.strip()]
+    if "/login" in page_url or "选择账户" in body or "扫码登录" in body:
+        return "unknown"
+    if any(line in {"直播间未开播", "未开播"} for line in lines):
+        return "not-live"
+    live = any(line == "直播大屏" or line.startswith("直播中") for line in lines)
+    ended = any(line.startswith("已结束") for line in lines)
+    if live:
+        return "live"
+    if ended:
+        return "not-live"
+    return "unknown"
+
+
 class LiveBoardSnapshotReader:
     """Read the live board (直播大屏) for one specific live room.
 
@@ -382,11 +405,20 @@ class LiveBoardSnapshotReader:
             for target in targets
             if target.get("type") == "page"
             and self.page_marker in str(target.get("url", ""))
+            and self._matches_advertiser(str(target.get("url", "")))
             and target.get("webSocketDebuggerUrl")
         ]
 
+    def _matches_advertiser(self, url: str | None) -> bool:
+        if not self.advertiser_id:
+            return True
+        if not url:
+            return False
+        return (parse_qs(urlparse(str(url)).query).get("aavid") or [""])[0] == self.advertiser_id
+
     @staticmethod
     def _room_id_of(target: dict) -> str:
+
         query = parse_qs(urlparse(str(target.get("url", ""))).query)
         return (query.get("live_room_id") or [""])[0]
 
@@ -490,11 +522,13 @@ class LiveBoardSnapshotReader:
             aavid = (parse_qs(urlparse(remembered).query).get("aavid") or [""])[0]
         except Exception:  # noqa: BLE001
             aavid = ""
-        aavid = aavid or self.advertiser_id
-        target = "https://qianchuan.jinritemai.com/overall-prom?campaignType=1"
+        aavid = self.advertiser_id or aavid
+        target = "https://qianchuan.jinritemai.com/uni-prom"
         if aavid:
-            target += f"&aavid={quote(aavid)}"
-        target += f"&dateRange={today}%2C{today}"
+            target += f"?aavid={quote(aavid)}&ct=1"
+        else:
+            target += "?ct=1"
+        target += f"&dr={today}%2C{today}&uniTab=ad"
         return target
 
     async def _discover_board_url(self) -> str | None:
@@ -522,8 +556,12 @@ class LiveBoardSnapshotReader:
                         (
                             item
                             for item in context.pages
-                            if "overall-prom" in (item.url or "")
+                            if (
+                                "uni-prom" in (item.url or "")
+                                or "overall-prom" in (item.url or "")
+                            )
                             and "detail" not in (item.url or "")
+                            and self._matches_advertiser(item.url or "")
                         ),
                         None,
                     )
@@ -532,6 +570,8 @@ class LiveBoardSnapshotReader:
                     # 切到今天，否则点出来的还是旧场次
                     if today not in (page.url or ""):
                         await page.goto(target, wait_until="domcontentloaded", timeout=60000)
+                    if not self._matches_advertiser(page.url or ""):
+                        return None
                     # 表格要等接口回来才渲染出「直播大屏」标签，给足时间
                     try:
                         await page.wait_for_selector("text=直播大屏", timeout=25000)
@@ -612,6 +652,79 @@ class LiveBoardSnapshotReader:
             if best_score is None or score > best_score:
                 best, best_score = target, score
         return best
+
+    async def probe_session_state(self) -> str:
+        """Return live / not-live / unknown without requiring a board tab.
+
+        If a live-board tab is already open, trust it first. Otherwise inspect
+        the current-day campaign list in a temporary page and look for the
+        explicit offline marker or a live-board entry.
+        """
+        candidates = await self._candidates()
+        if candidates:
+            states: list[str] = []
+            for target in candidates:
+                try:
+                    states.append(classify_session_state(await self._read_text(target), str(target.get("url") or "")))
+                except Exception:  # noqa: BLE001
+                    continue
+            if "live" in states:
+                return "live"
+            if states and all(state == "not-live" for state in states):
+                return "not-live"
+            return "unknown"
+
+        from datetime import datetime as _dt
+        from zoneinfo import ZoneInfo as _Zone
+
+        today = _dt.now(_Zone("Asia/Shanghai")).strftime("%Y-%m-%d")
+        try:
+            from playwright.async_api import async_playwright
+        except Exception:  # noqa: BLE001
+            return "unknown"
+
+        page = None
+        created = False
+        try:
+            async with async_playwright() as playwright:
+                browser = await playwright.chromium.connect_over_cdp(self.endpoint)
+                context = browser.contexts[0]
+                page = next(
+                    (
+                        item
+                        for item in context.pages
+                        if "qianchuan.jinritemai.com/uni-prom" in (item.url or "")
+                        and "/detail" not in (item.url or "")
+                        and self._matches_advertiser(item.url or "")
+                    ),
+                    None,
+                )
+                if page is None:
+                    page = await context.new_page()
+                    created = True
+                    await page.goto(
+                        self._board_discovery_target(today),
+                        wait_until="domcontentloaded",
+                        timeout=self.timeout_seconds * 1000,
+                    )
+                payload = {}
+                for _ in range(20):
+                    payload = await page.evaluate(
+                        "() => ({text: document.body ? document.body.innerText : '', url: location.href})"
+                    )
+                    await asyncio.sleep(0.5)
+                final_url = str(payload.get("url") or "")
+                if not self._matches_advertiser(final_url):
+                    return "unknown"
+                return classify_session_state(str(payload.get("text") or ""), final_url)
+        except Exception:  # noqa: BLE001
+            return "unknown"
+        finally:
+            if created and page is not None:
+                try:
+                    await page.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
     # --- CDP plumbing ---------------------------------------------------------
     async def _evaluate(self, target: dict, expression: str) -> str:

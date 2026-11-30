@@ -631,10 +631,7 @@ async def lifespan(application: FastAPI):
                 room_id=settings.live_board_room_id,
                 advertiser_id=local_config.aavid(settings.aavid),
             )
-            candidates = await reader._candidates()
-            if not candidates:
-                return "unknown"
-            return "live" if await reader._has_live_candidate(candidates) else "not-live"
+            return await reader.probe_session_state()
         except Exception:  # noqa: BLE001
             return "unknown"
 

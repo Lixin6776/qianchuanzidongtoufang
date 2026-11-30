@@ -1618,6 +1618,7 @@ class LiveWatchService:
         self._last_run: datetime | None = None
         self._tick_count = 0
         self._last_live_started: datetime | None = None
+        self._session_state: str = "unknown"
         self._recent_spends: list[float] = []
         self._stagnant_ticks = 0
         self._not_live_confirmations = 0
@@ -1792,6 +1793,7 @@ class LiveWatchService:
             "reports": len(self.store.list_logs(limit=500)),
             "last_error": self._last_error,
             "consecutive_failures": self._consecutive_failures,
+            "session_state": self._session_state,
             "latest": self.store.latest(),
         }
 
@@ -1868,6 +1870,16 @@ class LiveWatchService:
         event = self.monitor_service.tick()
         if hasattr(event, "__await__"):
             event = await event
+        if self.session_state_provider is not None:
+            if event.source == "cdp-error":
+                try:
+                    self._session_state = await self.session_state_provider()
+                except Exception:  # noqa: BLE001
+                    self._session_state = "unknown"
+            elif event.plan_status in {"ended", "stopped"}:
+                self._session_state = "not-live"
+            else:
+                self._session_state = "live"
         history = [log for log in self.store.list_logs(limit=10)][::-1]
         baseline_history = self.store.list_logs(limit=400)[::-1]
         if event.source == "cdp-error":

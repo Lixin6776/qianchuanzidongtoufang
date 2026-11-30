@@ -612,6 +612,7 @@ export type LiveWatchStatus = {
   live_started_at?: string | null;
   last_error?: string;
   consecutive_failures?: number;
+  session_state?: "live" | "not-live" | "unknown" | string;
   interval_seconds: number;
   tick_count: number;
   last_run: string;

@@ -57,6 +57,19 @@ async def connect_live_watch_connection(mode: str = "auto") -> dict:
     return await connect_cdp(settings.cdp_endpoint, mode=mode)
 
 
+@router.get("/session-state")
+async def live_watch_session_state(request: Request) -> dict:
+    provider = getattr(request.app.state.live_watch_service, "session_state_provider", None)
+    if provider is None:
+        return {"state": "unknown", "label": "状态待确认"}
+    try:
+        state = await provider()
+    except Exception:  # noqa: BLE001
+        state = "unknown"
+    labels = {"live": "开播中", "not-live": "未开播", "unknown": "状态待确认"}
+    return {"state": state, "label": labels.get(state, "状态待确认")}
+
+
 @router.get("/logs")
 def list_live_watch_logs(request: Request, limit: int = 30) -> list[dict]:
     return request.app.state.live_watch_service.store.list_logs(limit=limit)
