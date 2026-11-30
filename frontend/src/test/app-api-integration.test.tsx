@@ -137,6 +137,8 @@ vi.mock("../lib/api", () => ({
 
 test("app loads the active profile from the local API", async () => {
   render(<App />);
+  expect(document.querySelector(".fire-earth-theme")).toBeInTheDocument();
+  expect(document.querySelector(".tool-nav-brand")).toBeInTheDocument();
   expect(await screen.findByText(/盯盘策略 v9/)).toBeInTheDocument();
 });
 

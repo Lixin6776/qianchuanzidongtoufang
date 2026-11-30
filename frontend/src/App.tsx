@@ -395,7 +395,7 @@ export default function App() {
   const activeLabel = tools.find((item) => item.id === activeWindow)?.label;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell fire-earth-theme">
       <div className="top-context" ref={topContextRef}>
         <StrategyBanner profile={profile} />
         <LiveStatusCard />
@@ -409,6 +409,13 @@ export default function App() {
       </div>
       <div className="workspace byte-workspace" ref={workspaceRef}>
         <nav className="tool-nav panel" aria-label="功能导航" ref={navRef}>
+          <div className="tool-nav-brand">
+            <span className="tool-nav-brand-mark" aria-hidden="true">川</span>
+            <div>
+              <strong>千川运营助手</strong>
+              <small>LIVE OPS WORKSPACE</small>
+            </div>
+          </div>
           <div className="tool-nav-list">
             {tools.map((item) => {
               const isActive = activeWindow === item.id || (item.id === "live_watch" && activeWindow === null);

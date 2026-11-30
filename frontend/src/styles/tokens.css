@@ -3872,3 +3872,625 @@ a.button-outline {
 .decision-learning-low { background: #fff5e5; color: #97640c; }
 .decision-learning-medium { background: #eaf3ff; color: #3269a6; }
 .decision-learning-high { background: #e7f7ed; color: #277348; }
+
+/* ==================== Fire Earth Theme · 丙火窑金 ==================== */
+:root {
+  --color-background: #f2ece2;
+  --color-surface: #fffdf8;
+  --color-surface-muted: #f7f1e8;
+  --color-text-primary: #2d2925;
+  --color-text-secondary: #7c7065;
+  --color-border: #e4d8c8;
+  --color-accent: #c84e30;
+  --color-accent-hover: #ac3f28;
+  --color-success: #477c5c;
+  --color-warning: #c4872f;
+  --color-danger: #b34a41;
+  --radius-card: 12px;
+  --radius-button: 8px;
+}
+body {
+  background:
+    radial-gradient(circle at 12% -8%, rgba(212, 135, 85, 0.10), transparent 28%),
+    radial-gradient(circle at 92% 2%, rgba(171, 92, 54, 0.06), transparent 24%),
+    #f2ece2;
+  color: var(--color-text-primary);
+}
+.app-shell.fire-earth-theme {
+  background:
+    radial-gradient(circle at 8% 0%, rgba(211, 133, 82, 0.11), transparent 25%),
+    radial-gradient(circle at 96% 5%, rgba(128, 86, 53, 0.06), transparent 26%),
+    linear-gradient(180deg, #f6f1e8 0%, #f0e9df 100%);
+}
+.fire-earth-theme .strategy-banner {
+  background: rgba(255, 252, 246, 0.94);
+  border-bottom-color: rgba(190, 166, 141, 0.34);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.82), 0 8px 24px rgba(70, 45, 27, 0.045);
+}
+.fire-earth-theme .strategy-banner-content > time { color: #776b61; }
+.fire-earth-theme .panel,
+.fire-earth-theme .chat-panel,
+.fire-earth-theme .main-tool-window,
+.fire-earth-theme .module-card {
+  background: #fffdf8;
+  border-color: #e4d8c8;
+  box-shadow: 0 10px 28px rgba(83, 57, 36, 0.055);
+}
+.fire-earth-theme .main-tool-window-header {
+  background: linear-gradient(180deg, #fffdf8, #faf6ef);
+  border-bottom-color: #e5d8c8;
+}
+.fire-earth-theme .main-tool-window-header .eyebrow,
+.fire-earth-theme .eyebrow { color: #b14b31; }
+.fire-earth-theme .main-tool-window-header h1,
+.fire-earth-theme h1,
+.fire-earth-theme h2,
+.fire-earth-theme h3 { color: #2d2925; }
+.fire-earth-theme a { color: #a9462f; }
+.fire-earth-theme .button-primary {
+  border-color: #c84e30;
+  background: linear-gradient(135deg, #d45a37, #b8422a);
+  color: #fff9f3;
+  box-shadow: 0 6px 16px rgba(181, 66, 41, 0.20);
+}
+.fire-earth-theme .button-primary:hover { background: linear-gradient(135deg, #c84e30, #a63a25); }
+.fire-earth-theme .button-outline {
+  border-color: #d8c7b5;
+  background: #fffaf3;
+  color: #4d4037;
+}
+.fire-earth-theme .button-outline:hover { border-color: #b86a4e; background: #fff5eb; }
+.fire-earth-theme input,
+.fire-earth-theme select,
+.fire-earth-theme textarea,
+.fire-earth-theme .form-control,
+.fire-earth-theme .form-select {
+  border-color: #dfd2c3;
+  background: #fffdf9;
+  color: #2d2925;
+}
+.fire-earth-theme input:focus,
+.fire-earth-theme select:focus,
+.fire-earth-theme textarea:focus {
+  outline: none;
+  border-color: #c87858;
+  box-shadow: 0 0 0 3px rgba(200, 78, 48, 0.10);
+}
+.fire-earth-theme .monitor-signal { color: #776b61; border-color: #eadfd2; }
+
+/* Sidebar */
+.fire-earth-theme .tool-nav.panel {
+  border-color: #4b3528;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(219, 116, 68, 0.16), transparent 30%),
+    linear-gradient(180deg, #2b211b 0%, #211914 100%);
+  box-shadow: 0 18px 38px rgba(51, 34, 22, 0.22), inset 0 1px rgba(255, 255, 255, 0.045);
+}
+.fire-earth-theme .tool-nav-item { color: #c1ad9d; }
+.fire-earth-theme .tool-nav-short {
+  border-color: rgba(210, 166, 130, 0.22);
+  background: rgba(255, 248, 242, 0.045);
+  color: #b99c87;
+}
+.fire-earth-theme .tool-nav-item:hover {
+  border-color: rgba(222, 142, 94, 0.22);
+  background: rgba(143, 71, 43, 0.18);
+  color: #fff3e8;
+}
+.fire-earth-theme .tool-nav-item.active {
+  border-color: rgba(224, 105, 59, 0.55);
+  background: linear-gradient(90deg, rgba(141, 57, 33, 0.58), rgba(92, 45, 30, 0.36));
+  color: #fff7ef;
+  box-shadow: inset 3px 0 #e2693f, 0 7px 20px rgba(37, 20, 12, 0.16);
+}
+.fire-earth-theme .tool-nav-item.active::before { display: none; }
+.fire-earth-theme .tool-nav-item.active .tool-nav-short {
+  border-color: #e37a50;
+  background: linear-gradient(135deg, #df603b, #b84229);
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(226, 105, 63, 0.12);
+}
+.fire-earth-theme .tool-nav-footer { border-top-color: rgba(212, 168, 128, 0.17); color: #b99c87; }
+.fire-earth-theme .tool-nav-status-dot { background: #7aa46d; box-shadow: 0 0 0 4px rgba(122, 164, 109, 0.10); }
+.fire-earth-theme .tool-nav-footer strong { color: #f2e4d6; }
+.fire-earth-theme .tool-nav-footer span:not(.tool-nav-status-dot) { color: #a68d7a; }
+.fire-earth-theme .tool-nav-mode-switch { border-color: rgba(212, 168, 128, 0.18); background: rgba(255, 255, 255, 0.045); }
+.fire-earth-theme .tool-nav-mode-switch button { color: #a68d7a; }
+.fire-earth-theme .tool-nav-mode-switch button.active { background: #c84e30; color: #fff8f2; }
+
+/* Main live cockpit */
+.fire-earth-theme .live-status-card {
+  border-color: #654331;
+  border-left-width: 1px;
+  color: #f8eee4;
+  background:
+    radial-gradient(circle at 90% 0%, rgba(231, 111, 61, 0.20), transparent 30%),
+    radial-gradient(circle at 3% 0%, rgba(175, 85, 48, 0.15), transparent 32%),
+    linear-gradient(135deg, #2b201a 0%, #38251b 55%, #241b16 100%);
+  box-shadow: 0 18px 38px rgba(62, 38, 24, 0.20), inset 0 1px rgba(255, 242, 230, 0.055);
+}
+.fire-earth-theme .live-status-card::after { background: linear-gradient(90deg, transparent, rgba(230, 110, 64, 0.7), transparent 72%); }
+.fire-earth-theme .live-status-success { border-left-color: #72a06f; }
+.fire-earth-theme .live-status-warning { border-left-color: #d89a43; }
+.fire-earth-theme .live-status-danger { border-left-color: #cf5b4b; }
+.fire-earth-theme .live-status-pulse { background: #e16b43; box-shadow: 0 0 0 4px rgba(225,107,67,.12), 0 0 12px rgba(225,107,67,.55); }
+.fire-earth-theme .live-status-titleline h2 { color: #fff8f0; }
+.fire-earth-theme .live-status-titleline > span { color: #c8ad99; }
+.fire-earth-theme .live-status-meta { color: #c1a38e; }
+.fire-earth-theme .live-status-source {
+  border-color: rgba(222, 116, 70, 0.28);
+  background: rgba(210, 91, 49, 0.10);
+  color: #f0a17b;
+}
+.fire-earth-theme .live-status-badge-success { background: rgba(114, 160, 111, 0.16); color: #b8d7ae; }
+.fire-earth-theme .live-status-badge-warning { background: rgba(216, 154, 67, 0.16); color: #f0c47e; }
+.fire-earth-theme .live-status-badge-danger { background: rgba(207, 91, 75, 0.17); color: #f3a59a; }
+.fire-earth-theme .live-status-badge-muted { background: rgba(199, 170, 146, 0.11); color: #c7b09c; }
+.fire-earth-theme .live-status-metric { border-color: rgba(212, 157, 120, 0.18); background: rgba(255, 247, 239, 0.045); }
+.fire-earth-theme .live-status-metric-primary {
+  border-color: rgba(230, 111, 64, 0.46);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(230, 111, 64, 0.18), transparent 45%),
+    linear-gradient(145deg, rgba(148, 61, 35, 0.34), rgba(255, 247, 239, 0.04));
+}
+.fire-earth-theme .live-status-metric-primary.live-status-metric-danger {
+  border-color: rgba(207, 91, 75, 0.48);
+  background:
+    radial-gradient(circle at 100% 0%, rgba(207, 91, 75, 0.20), transparent 45%),
+    linear-gradient(145deg, rgba(133, 46, 37, 0.33), rgba(255, 247, 239, 0.04));
+}
+.fire-earth-theme .live-status-metric-head { color: #bda18c; }
+.fire-earth-theme .live-status-metric-label em { background: rgba(225, 107, 67, 0.14); color: #f2a584; }
+.fire-earth-theme .live-status-metric strong { color: #fff8f1; text-shadow: none; }
+.fire-earth-theme .live-status-metric small { color: #b9a08d; }
+.fire-earth-theme .live-status-progress { background: rgba(255, 247, 239, 0.10); }
+
+.fire-earth-theme .live-status-insights > div,
+.fire-earth-theme .live-status-quality {
+  border-color: rgba(212, 157, 120, 0.18);
+  background: rgba(255, 247, 239, 0.045);
+}
+.fire-earth-theme .live-status-insights span,
+.fire-earth-theme .live-status-insights p,
+.fire-earth-theme .live-status-quality { color: #c6ab97; }
+.fire-earth-theme .live-status-insights > div:first-child { border-color: rgba(216,154,67,.22); background: rgba(216,154,67,.08); }
+.fire-earth-theme .live-status-insights > div:last-child { border-color: rgba(207,91,75,.20); background: rgba(207,91,75,.075); }
+.fire-earth-theme .live-priority-board {
+  border-color: rgba(212, 157, 120, 0.20);
+  background: rgba(34, 24, 18, 0.30);
+}
+.fire-earth-theme .live-priority-item {
+  border-color: rgba(212, 157, 120, 0.18);
+  background: rgba(255, 247, 239, 0.045);
+}
+.fire-earth-theme .live-priority-item.live-priority-high,
+.fire-earth-theme .live-priority-item.live-priority-critical { border-left-color: #ce5a46; }
+.fire-earth-theme .live-priority-item.live-priority-medium { border-left-color: #d49a43; }
+.fire-earth-theme .live-priority-head strong,
+.fire-earth-theme .live-priority-copy strong { color: #fff4e9; }
+.fire-earth-theme .live-priority-head span,
+.fire-earth-theme .live-priority-head small,
+.fire-earth-theme .live-priority-copy { color: #c0a792; }
+
+.fire-earth-theme .chat-panel {
+  border-color: #e1d5c6;
+  background: linear-gradient(180deg, #fffdf8 0%, #fffaf3 100%);
+  box-shadow: 0 14px 34px rgba(79, 54, 35, 0.07);
+}
+.fire-earth-theme .chat-panel > .panel-heading .eyebrow { color: #b14b31; }
+.fire-earth-theme .chat-panel > .panel-heading h1 { color: #2d2925; }
+.fire-earth-theme .chat-stream::before { background: linear-gradient(180deg, transparent, rgba(191, 107, 71, 0.22) 12%, rgba(190, 153, 91, 0.16) 78%, transparent); }
+.fire-earth-theme .chat-avatar {
+  border-color: rgba(190, 84, 51, 0.22);
+  background: linear-gradient(135deg, #3b281e, #5a3525);
+  color: #f0b08e;
+  box-shadow: 0 0 0 3px rgba(255, 250, 244, 0.94);
+}
+.fire-earth-theme .message-user .chat-avatar { background: linear-gradient(135deg, #c84e30, #d7744d); color: #fff; }
+.fire-earth-theme .message { border-color: #e6dacb; background: #fffdf9; }
+.fire-earth-theme .message-user .strategy-card-message { background: #fff3e8; border-color: #efd8c5; }
+.fire-earth-theme .todo-widget,
+.fire-earth-theme .onboarding-guide,
+.fire-earth-theme .strategy-banner-content {
+  border-color: #e4d8c8;
+}
+.fire-earth-theme .onboarding-guide { background: #fffdf8; }
+.fire-earth-theme .onboarding-guide h2 { color: #2d2925; }
+.fire-earth-theme .strategy-card,
+.fire-earth-theme .material-analysis-item,
+.fire-earth-theme .live-review-item,
+.fire-earth-theme .ops-task-create,
+.fire-earth-theme .workspace-card,
+.fire-earth-theme .workspace-create-card,
+.fire-earth-theme .workspace-import-card,
+.fire-earth-theme .decision-learning-panel,
+.fire-earth-theme .review-framework-panel,
+.fire-earth-theme .data-source-card,
+.fire-earth-theme .account-history-card {
+  border-color: #e4d8c8;
+  background: #fffdf8;
+  box-shadow: 0 7px 20px rgba(84, 57, 36, 0.045);
+}
+.fire-earth-theme .strategy-card > header strong,
+.fire-earth-theme .material-analysis-item strong,
+.fire-earth-theme .live-review-item strong,
+.fire-earth-theme .workspace-card strong,
+.fire-earth-theme .decision-learning-panel strong { color: #2d2925; }
+.fire-earth-theme .strategy-card > header span,
+.fire-earth-theme .execution-meta > span,
+.fire-earth-theme .task-board-head span,
+.fire-earth-theme .monitor-signal,
+.fire-earth-theme .module-toolbar span { color: #7c7065; }
+.fire-earth-theme .task-filter {
+  border-color: #dfd2c3;
+  background: #fffaf3;
+  color: #74675c;
+}
+.fire-earth-theme .task-filter.active {
+  border-color: #cf6e4f;
+  background: #fff0e7;
+  color: #a7432c;
+}
+.fire-earth-theme .verdict-badge { border-color: #e1d5c6; background: #f7f1e8; color: #71655b; }
+.fire-earth-theme .verdict-done { background: #edf5ec; color: #426b4d; }
+.fire-earth-theme .verdict-in_progress { background: #fff2df; color: #9c681d; }
+.fire-earth-theme .task-verification,
+.fire-earth-theme .decision-ticket,
+.fire-earth-theme .decision-outcome,
+.fire-earth-theme .review-framework-panel {
+  border-color: #e5d9ca;
+  background: #fbf7f0;
+}
+.fire-earth-theme .task-verification code,
+.fire-earth-theme .decision-evidence-list code {
+  border-color: #e1d3c3;
+  background: #fffaf3;
+  color: #8d4a34;
+}
+.fire-earth-theme .decision-quality-good,
+.fire-earth-theme .decision-learning-high { background: #edf5ec; color: #426b4d; }
+.fire-earth-theme .decision-quality-partial,
+.fire-earth-theme .decision-quality-unconfirmed,
+.fire-earth-theme .decision-learning-low { background: #fff2df; color: #9c681d; }
+.fire-earth-theme .decision-quality-stale,
+.fire-earth-theme .decision-quality-invalid,
+.fire-earth-theme .decision-outcome-negative { background: #fff0ed; color: #a84538; }
+.fire-earth-theme .main-tool-window-body th,
+.fire-earth-theme .threshold-table th,
+.fire-earth-theme .workspace-comparison-table th {
+  border-color: #e6dacb;
+  background: #f8f2e9;
+  color: #73665b;
+}
+.fire-earth-theme .main-tool-window-body td,
+.fire-earth-theme .threshold-table td,
+.fire-earth-theme .workspace-comparison-table td { border-color: #eee4d8; color: #4b4036; }
+.fire-earth-theme .main-tool-window-body tbody tr:hover,
+.fire-earth-theme .workspace-comparison-table tbody tr:hover { background: #fffaf3; }
+.fire-earth-theme .tool-window-backdrop { background: rgba(42, 27, 19, 0.34); }
+.fire-earth-theme .confirmation-dialog { background: #fffdf8; border-color: #e2d5c5; }
+.fire-earth-theme .knowledge-file-picker { border-color: #d6c4b1; background: #fffaf3; color: #795d4a; }
+.fire-earth-theme .knowledge-file-picker:hover { border-color: #c97858; background: #fff3e9; }
+.fire-earth-theme .knowledge-file-list article { border-color: #e6dacb; background: #fffdf9; }
+.fire-earth-theme .workspace-status-running { background: #edf5ec; color: #426b4d; }
+.fire-earth-theme .workspace-status-starting { background: #fff2df; color: #9c681d; }
+.fire-earth-theme .workspace-live-grid > div { border-color: #e4d8c8; background: #fffdf8; }
+.fire-earth-theme .workspace-live-grid strong { color: #6e3f2f; }
+.fire-earth-theme .workspace-overview-head strong { color: #3b3028; }
+.fire-earth-theme .workspace-notice,
+.fire-earth-theme .review-framework-notice,
+.fire-earth-theme .account-history-progress { border-color: #e5d5c2; background: #fff7ed; color: #775f4e; }
+.fire-earth-theme .module-error,
+.fire-earth-theme .account-history-error { border-color: #ebc7c1; background: #fff5f2; color: #9d3f34; }
+.fire-earth-theme .module-loading { color: #8a796c; }
+.fire-earth-theme .module-spinner { border-color: #e4d8c8; border-top-color: #c84e30; }
+
+/* Final fire-earth pass: lighter cockpit and chat surfaces */
+.fire-earth-theme .live-status-card {
+  border-color: #dfcebb;
+  color: #3b3028;
+  background:
+    radial-gradient(circle at 92% 0%, rgba(205, 105, 64, 0.10), transparent 30%),
+    linear-gradient(145deg, #fffdf8 0%, #fbf6ee 100%);
+  box-shadow: 0 12px 32px rgba(83, 57, 36, 0.08), inset 0 1px rgba(255, 255, 255, 0.9);
+}
+.fire-earth-theme .live-status-card::after { background: linear-gradient(90deg, transparent, rgba(200, 78, 48, 0.42), transparent 72%); }
+.fire-earth-theme .live-status-titleline h2 { color: #302923; }
+.fire-earth-theme .live-status-titleline > span,
+.fire-earth-theme .live-status-meta { color: #8a7769; }
+.fire-earth-theme .live-status-pulse { background: #c84e30; box-shadow: 0 0 0 4px rgba(200,78,48,.10), 0 0 10px rgba(200,78,48,.34); }
+.fire-earth-theme .live-status-source { border-color: #e2c9b5; background: #fff4e9; color: #a65336; }
+.fire-earth-theme .live-status-badge-success { background: #edf5ec; color: #426b4d; }
+.fire-earth-theme .live-status-badge-warning { background: #fff2df; color: #9c681d; }
+.fire-earth-theme .live-status-badge-danger { background: #fff0ed; color: #a84538; }
+.fire-earth-theme .live-status-badge-muted { background: #f5eee5; color: #7d6c5d; }
+.fire-earth-theme .live-status-metric {
+  border-color: #e5d7c6;
+  background: #fffdf9;
+  box-shadow: 0 5px 16px rgba(83, 57, 36, 0.035);
+}
+.fire-earth-theme .live-status-metric-primary {
+  border-color: #d98162;
+  background: radial-gradient(circle at 100% 0%, rgba(200,78,48,.10), transparent 48%), #fffaf4;
+}
+.fire-earth-theme .live-status-metric-primary.live-status-metric-danger {
+  border-color: #dc8d79;
+  background: radial-gradient(circle at 100% 0%, rgba(179,74,65,.10), transparent 48%), #fff9f4;
+}
+.fire-earth-theme .live-status-metric-head { color: #8b796b; }
+.fire-earth-theme .live-status-metric-label em { background: #fff0e8; color: #ae4d32; }
+.fire-earth-theme .live-status-metric strong { color: #312923; text-shadow: none; }
+.fire-earth-theme .live-status-metric-primary strong { color: #bf462b; }
+.fire-earth-theme .live-status-metric small { color: #8d7b6d; }
+.fire-earth-theme .live-status-progress { background: #eee4d8; }
+.fire-earth-theme .live-status-insights > div,
+.fire-earth-theme .live-status-quality,
+.fire-earth-theme .live-priority-board,
+.fire-earth-theme .live-priority-item {
+  border-color: #e6d8c8;
+  background: #fffaf3;
+}
+.fire-earth-theme .live-status-insights span,
+.fire-earth-theme .live-status-insights p,
+.fire-earth-theme .live-status-quality,
+.fire-earth-theme .live-priority-head span,
+.fire-earth-theme .live-priority-head small,
+.fire-earth-theme .live-priority-copy { color: #75665a; }
+.fire-earth-theme .live-priority-head strong,
+.fire-earth-theme .live-priority-copy strong { color: #342b25; }
+.fire-earth-theme .live-priority-item.live-priority-high,
+.fire-earth-theme .live-priority-item.live-priority-critical { border-left-color: #c84e30; }
+.fire-earth-theme .live-priority-item.live-priority-medium { border-left-color: #c58a35; }
+
+.fire-earth-theme .chat-report-card {
+  border-color: #e5d8c8;
+  background: #fffdf8;
+  box-shadow: 0 6px 18px rgba(83,57,36,.04);
+}
+.fire-earth-theme .chat-report-card::before { background: #c84e30; }
+.fire-earth-theme .chat-report-has-issue::before { background: #c58a35; }
+.fire-earth-theme .chat-report-kind { background: #fff0e7; color: #a7472e; }
+.fire-earth-theme .chat-report-kind i { background: #c84e30; box-shadow: none; }
+.fire-earth-theme .chat-report-head h3 { color: #302923; }
+.fire-earth-theme .chat-report-status { background: #edf5ec; color: #426b4d; }
+.fire-earth-theme .chat-report-status.is-issue { background: #fff2df; color: #9c681d; }
+.fire-earth-theme .chat-report-subtitle { color: #7d6e62; }
+.fire-earth-theme .chat-report-metrics > div { border-color: #e8dccf; background: #fffaf3; }
+.fire-earth-theme .chat-report-metrics strong { color: #3b3028; }
+.fire-earth-theme .chat-report-issue { background: #fff6eb; }
+.fire-earth-theme .chat-report-issue > span { color: #9b6418; }
+.fire-earth-theme .chat-report-action { background: #fff0e8; }
+.fire-earth-theme .chat-report-action > span { color: #a7462e; }
+.fire-earth-theme .chat-report-details > summary,
+.fire-earth-theme .chat-report-full { background: #fbf6ef; color: #5e5147; }
+.fire-earth-theme .chat-report-details > summary:hover,
+.fire-earth-theme .chat-report-details[open] > summary { background: #f7efe5; }
+.fire-earth-theme .chat-report-details { border-top-color: #e9ded1; }
+.fire-earth-theme .chat-report-head { border-bottom-color: #eee2d4; }
+.fire-earth-theme .message-system .message-meta,
+.fire-earth-theme .message > span { color: #8b7b6e; }
+
+/* Fire-earth layout: keep navigation aligned with the live cockpit */
+@media (min-width: 981px) {
+  .app-shell.fire-earth-theme {
+    display: grid;
+    grid-template-columns: clamp(260px, 19vw, 312px) minmax(0, 1fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+  .fire-earth-theme > .strategy-banner { grid-column: 1 / -1; }
+  .fire-earth-theme > .top-context {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 18px 32px 0 0;
+    display: grid;
+    gap: 14px;
+  }
+  .fire-earth-theme > .byte-workspace {
+    display: contents;
+  }
+  .fire-earth-theme .tool-nav.panel {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+    margin-left: 32px;
+    position: sticky;
+    top: 54px;
+    align-self: start;
+    height: auto;
+    min-height: max(640px, calc(100vh - 100px));
+  }
+  .fire-earth-theme .chat-main {
+    grid-column: 2;
+    grid-row: 3;
+    height: auto !important;
+    padding: 16px 32px 32px 0;
+  }
+  .fire-earth-theme .chat-main > .chat-panel,
+  .fire-earth-theme .chat-main > .main-tool-window {
+    height: auto;
+    min-height: max(520px, calc(100vh - 440px));
+  }
+}
+@media (max-width: 980px) {
+  .fire-earth-theme > .top-context { padding: 12px 16px 0; }
+  .fire-earth-theme > .byte-workspace { padding-top: 8px; }
+}
+/* Fire-earth final cohesion: remove the remaining blue/cyan legacy accents */
+.app-shell.fire-earth-theme {
+  --color-fill: #f7f1e8;
+  --color-border-light: #eee3d5;
+}
+.fire-earth-theme .tool-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 8px 18px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid rgba(220, 178, 143, 0.16);
+}
+.fire-earth-theme .tool-nav-brand-mark {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 46px;
+  border: 1px solid rgba(255, 191, 153, 0.34);
+  border-radius: 13px;
+  background: linear-gradient(135deg, #e2643c 0%, #b83f25 100%);
+  color: #fff8f0;
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 8px 20px rgba(117, 45, 25, 0.28), inset 0 1px rgba(255, 255, 255, 0.20);
+}
+.fire-earth-theme .tool-nav-brand > div {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.fire-earth-theme .tool-nav-brand strong {
+  overflow: hidden;
+  color: #fff5ea;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fire-earth-theme .tool-nav-brand small {
+  overflow: hidden;
+  color: #a88b76;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fire-earth-theme .strategy-version { color: #7d3f2d; }
+.fire-earth-theme .strategy-constraints span {
+  border-color: #e5d5c5;
+  background: #f8efe5;
+  color: #735f50;
+}
+.fire-earth-theme .strategy-freshness {
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.fire-earth-theme .strategy-freshness.status-fresh { background: #edf5ec; }
+.fire-earth-theme .strategy-freshness.status-stale { background: #fff3df; }
+
+.fire-earth-theme .live-status-dot {
+  background: #b7a895;
+  box-shadow: 0 0 0 3px rgba(183, 168, 149, 0.13);
+}
+.fire-earth-theme .live-status-dot-success {
+  background: #477c5c;
+  box-shadow: 0 0 0 3px rgba(71, 124, 92, 0.12);
+}
+.fire-earth-theme .live-status-dot-warning {
+  background: #c4872f;
+  box-shadow: 0 0 0 3px rgba(196, 135, 47, 0.13);
+}
+.fire-earth-theme .live-status-dot-danger {
+  background: #b34a41;
+  box-shadow: 0 0 0 3px rgba(179, 74, 65, 0.12);
+}
+.fire-earth-theme .live-status-metric-primary::after { background: rgba(200, 78, 48, 0.055); }
+.fire-earth-theme .live-status-progress > span {
+  background: linear-gradient(90deg, #d46a48, #bd452b);
+}
+.fire-earth-theme .live-status-progress-success > span { background: linear-gradient(90deg, #75a17d, #477c5c); }
+.fire-earth-theme .live-status-progress-warning > span { background: linear-gradient(90deg, #d7a95c, #c4872f); }
+.fire-earth-theme .live-status-progress-danger > span { background: linear-gradient(90deg, #c97970, #b34a41); }
+.fire-earth-theme .live-status-quality > span {
+  border-color: #e6d8c8;
+  background: #fffaf3;
+}
+.fire-earth-theme .live-status-quality-success {
+  border-color: #cfe2d1 !important;
+  background: #edf5ec !important;
+  color: #426b4d !important;
+}
+.fire-earth-theme .live-status-quality-warning {
+  border-color: #ead6b3 !important;
+  background: #fff5e7 !important;
+  color: #95631e !important;
+}
+.fire-earth-theme .live-status-quality-danger {
+  border-color: #e9c9c3 !important;
+  background: #fff1ee !important;
+  color: #a34338 !important;
+}
+.fire-earth-theme .live-status-quality-muted {
+  border-color: #e2d6c8 !important;
+  background: #f8f1e8 !important;
+  color: #7b6b5d !important;
+}
+.fire-earth-theme .live-status-ended-note {
+  border-color: #e5d7c7;
+  background: #f8f1e8;
+  color: #78685a;
+}
+.fire-earth-theme .live-status-diagnostics { border-top-color: #eadccd; }
+.fire-earth-theme .live-status-diagnostics > summary { color: #7b6859; }
+.fire-earth-theme .live-status-diagnostics > summary strong { color: #3f332b; }
+.fire-earth-theme .live-status-diagnostics > summary::after { color: #a46a4f; }
+.fire-earth-theme .live-status-summary-hint { color: #a24e34; }
+.fire-earth-theme .live-status-summary-dot { box-shadow: none; }
+.fire-earth-theme .live-status-summary-dot-success { background: #477c5c; }
+.fire-earth-theme .live-status-summary-dot-warning { background: #c4872f; }
+.fire-earth-theme .live-status-summary-dot-danger { background: #b34a41; }
+
+.fire-earth-theme .message-user .message-text,
+.fire-earth-theme .message-user .strategy-card-message {
+  border-color: #ecd4c1;
+  background: #fff0e6;
+  color: #4b352a;
+}
+.fire-earth-theme .message-assistant .message-text,
+.fire-earth-theme .message-assistant .strategy-card-message {
+  border-color: #e5d8c8;
+  background: #fffdf8;
+  color: #3d322b;
+}
+.fire-earth-theme .chat-panel .composer { border-top-color: #eadfd2; }
+.fire-earth-theme .chat-panel .composer input {
+  border-color: #dfd1c1;
+  background: #fffaf3;
+}
+.fire-earth-theme .chat-panel .composer input:focus {
+  border-color: #c87858;
+  box-shadow: 0 0 0 3px rgba(200, 78, 48, 0.10);
+}
+.fire-earth-theme .composer-attach {
+  border-color: #dccbb9;
+  background: #fff8ef;
+  color: #9d4b32;
+}
+
+.fire-earth-theme .chat-report-head {
+  background: linear-gradient(180deg, #fbf6ef 0%, #fffdf8 100%);
+}
+.fire-earth-theme .chat-report-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.fire-earth-theme .chat-report-metrics span { color: #8b7769; }
+.fire-earth-theme .chat-report-callout p { color: #594b42; }
+.fire-earth-theme .chat-report-details > summary { color: #9d4c33; }
+.fire-earth-theme .chat-report-details > summary small,
+.fire-earth-theme .chat-report-details > summary::after { color: #917d6c; }
+.fire-earth-theme .chat-report-full { border-top-color: #eadfd2; }
+.fire-earth-theme .report-quote {
+  border-color: #e5d8c8;
+  background: #f8f1e8;
+  color: #6f5e51;
+}
+.fire-earth-theme .report-message code {
+  background: #f3e8dc;
+  color: #8d4a34;
+}
