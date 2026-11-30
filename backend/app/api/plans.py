@@ -1,4 +1,6 @@
+import httpx
 from fastapi import APIRouter, HTTPException, Request
+from websockets.exceptions import WebSocketException
 
 from app.config import settings
 from app.execution.cdp.plan_reader import CdpPlanReader
@@ -13,5 +15,5 @@ def current_plan(request: Request) -> PlanSnapshot:
         snapshot = CdpPlanReader(settings.cdp_endpoint).read_current()
         request.app.state.latest_plan_snapshot = snapshot
         return snapshot
-    except (RuntimeError, ValueError) as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (RuntimeError, ValueError, OSError, httpx.HTTPError, WebSocketException) as exc:
+        raise HTTPException(status_code=503, detail=f"数据源读取失败：{exc}") from exc
