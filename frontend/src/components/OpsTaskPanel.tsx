@@ -48,6 +48,7 @@ type DecisionContext = {
   data_quality?: { status?: string; label?: string };
   evidence?: DecisionEvidence[];
   expected_effect?: string;
+  action_title?: string;
   observation_window_minutes?: number;
 };
 
@@ -308,6 +309,17 @@ export function OpsTaskPanel({
     verifying: tasks.filter((task) => task.status === "in_progress").length,
     done: tasks.filter((task) => task.status === "done" || task.status === "dismissed").length
   };
+  const feedbackByAction = new Map(
+    (learning?.actions || []).map((item) => [item.action, item])
+  );
+  const feedbackRank = (task: OpsTask): number => {
+    const action = (task.context as { decision?: DecisionContext } | undefined)?.decision?.action_title;
+    const item = action ? feedbackByAction.get(action) : undefined;
+    if (!item || item.confidence === "insufficient" || item.positive_rate == null) return 0;
+    if (item.positive_rate >= 0.6) return 1;
+    if (item.positive_rate <= 0.4) return -1;
+    return 0;
+  };
   const filteredTasks = tasks
     .filter((task) => {
       if (filter === "attention") return needsAttention(task, now);
@@ -322,6 +334,9 @@ export function OpsTaskPanel({
         if (urgency === "overdue") return 0;
         if (task.verification?.suggested_verdict === "failure") return 1;
         if (task.verification?.suggested_verdict === "success") return 2;
+        const feedback = feedbackRank(task);
+        if (feedback > 0) return 4;
+        if (feedback < 0) return 6;
         if (urgency === "due_soon") return 3;
         if (task.priority === "high") return 4;
         return 5;
@@ -386,8 +401,10 @@ export function OpsTaskPanel({
               const thirtyMinute = formatWindow(verification?.window_30m, focusLabel);
               const decision = (task.context as { decision?: DecisionContext } | undefined)?.decision;
               const outcome = (task.context as { outcome?: DecisionOutcome } | undefined)?.outcome;
+              const actionTitle = decision?.action_title;
+              const feedback = actionTitle ? feedbackByAction.get(actionTitle) : undefined;
               return (
-                <article className="strategy-card" key={task.id}>
+                <article className="strategy-card" data-testid="decision-task" key={task.id}>
                   <header>
                     <div>
                       <strong>{task.title}</strong>
@@ -411,6 +428,13 @@ export function OpsTaskPanel({
                       </span>
                     </div>
                   </header>
+                  {feedback ? (
+                    <span className={`decision-learning-badge decision-learning-${feedback.confidence}`}>
+                      {feedback.confidence === "insufficient"
+                        ? "历史反馈：样本不足"
+                        : `历史反馈：${feedback.positive}/${feedback.evaluated} 正向 · ${feedback.confidence === "low" ? "低置信" : feedback.confidence === "medium" ? "中置信" : "高置信"}`}
+                    </span>
+                  ) : null}
                   {outcome ? (
                     <section className={`decision-outcome decision-outcome-${outcome.status}`} aria-label="决策结果">
                       <strong>{OUTCOME_LABEL[outcome.status] || outcome.status}</strong>

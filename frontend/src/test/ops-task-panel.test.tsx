@@ -196,3 +196,62 @@ test("decision learning panel shows action feedback and sample gating", async ()
   expect(screen.getByText("83.3%")).toBeInTheDocument();
   expect(screen.getByText(/最小样本 5 条/)).toBeInTheDocument();
 });
+test("decision learning feedback annotates and orders eligible actions", async () => {
+  const summary = {
+    positive: 6,
+    negative: 6,
+    inconclusive: 0,
+    blocked: 0,
+    evaluated: 12,
+    min_sample: 5,
+    actions: [
+      {
+        action: "正向动作",
+        positive: 5,
+        negative: 1,
+        inconclusive: 0,
+        blocked: 0,
+        evaluated: 6,
+        positive_rate: 5 / 6,
+        confidence: "low",
+        recommendation: "历史反馈偏正向"
+      },
+      {
+        action: "负向动作",
+        positive: 1,
+        negative: 5,
+        inconclusive: 0,
+        blocked: 0,
+        evaluated: 6,
+        positive_rate: 1 / 6,
+        confidence: "low",
+        recommendation: "历史反馈偏负向"
+      }
+    ],
+    note: "账户内学习"
+  };
+  const loadTasks = vi.fn().mockResolvedValue([
+    task("negative-task", {
+      title: "负向动作任务",
+      context: { decision: { action_title: "负向动作" } }
+    }),
+    task("positive-task", {
+      title: "正向动作任务",
+      context: { decision: { action_title: "正向动作" } }
+    })
+  ]);
+
+  render(
+    <OpsTaskPanel
+      loadTasks={loadTasks}
+      loadLearningSummary={vi.fn().mockResolvedValue(summary)}
+      refreshMs={0}
+    />
+  );
+
+  await screen.findByText("正向动作任务");
+  const cards = screen.getAllByTestId("decision-task");
+  expect(cards[0]).toHaveTextContent("正向动作任务");
+  expect(cards[0]).toHaveTextContent("历史反馈：5/6 正向");
+  expect(cards[1]).toHaveTextContent("负向动作任务");
+});

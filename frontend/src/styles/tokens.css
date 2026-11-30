@@ -3856,3 +3856,19 @@ a.button-outline {
   .decision-learning-panel > header { flex-direction: column; }
   .decision-learning-panel > header em { text-align: left; }
 }
+
+.decision-learning-badge {
+  display: inline-flex;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #f0f3f7;
+  color: #697789;
+  font-size: 10px;
+  font-weight: 600;
+}
+.decision-learning-insufficient { background: #f2f3f5; color: #737b87; }
+.decision-learning-low { background: #fff5e5; color: #97640c; }
+.decision-learning-medium { background: #eaf3ff; color: #3269a6; }
+.decision-learning-high { background: #e7f7ed; color: #277348; }
