@@ -295,3 +295,10 @@ def test_ops_context_reports_automation_permissions():
     assert "人工确认" in context["权限"]
     assert context["投放策略"]["运营模式"] == "全自动化投放（执行前确认）"
     assert "update_plan_budget" in context["投放策略"]["允许动作"]
+
+
+def test_briefing_endpoint_rejects_invalid_date(client):
+    response = client.post('/api/ops-chat/briefing?day=bad-date')
+
+    assert response.status_code == 422
+    assert 'YYYY-MM-DD' in response.json()['detail']

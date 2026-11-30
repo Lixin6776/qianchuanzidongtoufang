@@ -26,6 +26,12 @@ async def generate_material_analysis(request: Request, date: str | None = None) 
     if date:
         from datetime import date as date_type
 
-        target = date_type.fromisoformat(date)
+        try:
+            target = date_type.fromisoformat(date)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail="日期格式必须为 YYYY-MM-DD",
+            ) from exc
         return await request.app.state.material_analysis_runner(analysis_date=target)
     return await request.app.state.material_analysis_runner()

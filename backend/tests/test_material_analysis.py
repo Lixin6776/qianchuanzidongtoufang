@@ -690,3 +690,10 @@ def test_material_analysis_emits_structured_material_actions():
     assert all(item["success_criteria"] for item in actions)
     assert report["materials"][0]["material_id"] == "low-roi"
     assert report["metrics"]["report_schema"] == 5
+
+
+def test_material_analysis_generate_rejects_invalid_date(client):
+    response = client.post('/api/material-analyses/generate?date=bad-date')
+
+    assert response.status_code == 422
+    assert 'YYYY-MM-DD' in response.json()['detail']

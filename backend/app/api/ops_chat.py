@@ -151,11 +151,16 @@ async def generate_briefing_now(request: Request, day: str | None = None) -> dic
 
     store = request.app.state.ops_chat_store
     hub = getattr(request.app.state, "notification_hub", None)
-    target_day = (
-        date.fromisoformat(day)
-        if day
-        else datetime.now(ZoneInfo("Asia/Shanghai")).date()
-    )
+    if day:
+        try:
+            target_day = date.fromisoformat(day)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail="日期格式必须为 YYYY-MM-DD",
+            ) from exc
+    else:
+        target_day = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     inputs = collect_briefing_inputs(request.app.state)
     content = build_daily_briefing(
         day=target_day,
