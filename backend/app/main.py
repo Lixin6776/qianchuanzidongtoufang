@@ -594,7 +594,6 @@ async def lifespan(application: FastAPI):
                     page_marker=settings.live_board_page_marker,
                     room_name=local_config.room_name(settings.live_board_room_name),
                     room_id=settings.live_board_room_id,
-                advertiser_id=local_config.aavid(settings.aavid),
                     advertiser_id=local_config.aavid(settings.aavid),
                 ).read(refresh=True)
                 return SnapshotReading(snapshot=snapshot, source="cdp")
@@ -630,6 +629,7 @@ async def lifespan(application: FastAPI):
                 page_marker=settings.live_board_page_marker,
                 room_name=local_config.room_name(settings.live_board_room_name),
                 room_id=settings.live_board_room_id,
+                advertiser_id=local_config.aavid(settings.aavid),
             )
             candidates = await reader._candidates()
             if not candidates:
