@@ -264,3 +264,36 @@ def test_board_discovery_prefers_configured_advertiser_over_stale_material_cache
 
     assert "aavid=1882095537817612" in url
     assert "aavid=1873104018827399" not in url
+
+
+@pytest.mark.asyncio
+async def test_cleanup_closes_unused_qianchuan_pages_and_keeps_current_ones():
+    base = "https://qianchuan.jinritemai.com/"
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="188",
+    )
+    keep_overview = _FakePage(base + "uni-prom?aavid=188")
+    duplicate_overview = _FakePage(base + "overall-prom?aavid=188")
+    wrong_account = _FakePage(base + "uni-prom?aavid=187")
+    keep_board = _FakePage(base + "board-next?live_room_id=1&aavid=188")
+    duplicate_board = _FakePage(base + "board-next?live_room_id=1&aavid=188&copy=1")
+    login = _FakePage(base + "login")
+    unrelated = _FakePage("https://business.oceanengine.com/workbench")
+    context = _FakeContext([
+        keep_overview, duplicate_overview, wrong_account,
+        keep_board, duplicate_board, login, unrelated,
+    ])
+
+    closed = await reader._close_unneeded_qianchuan_pages(
+        context, keep_page=keep_overview
+    )
+
+    assert closed == 4
+    assert keep_overview.closed is False
+    assert keep_board.closed is False
+    assert duplicate_overview.closed is True
+    assert wrong_account.closed is True
+    assert duplicate_board.closed is True
+    assert login.closed is True
+    assert unrelated.closed is False

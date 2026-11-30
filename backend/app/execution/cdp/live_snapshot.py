@@ -390,6 +390,39 @@ class LiveBoardSnapshotReader:
             with suppress(Exception):
                 await page.close()
 
+    async def _close_unneeded_qianchuan_pages(self, context, keep_page=None) -> int:
+        """Keep one current-account overview and one board page.
+
+        Only tabs on qianchuan.jinritemai.com are touched. Login pages, stale
+        account pages, detail leftovers and duplicate tabs are closed so the
+        dedicated workspace browser does not accumulate clutter.
+        """
+        kept_board = None
+        kept_overview = keep_page
+        closed = 0
+        for page in list(context.pages):
+            url = page.url or ""
+            if "qianchuan.jinritemai.com" not in url:
+                continue
+            if page is keep_page:
+                continue
+            if "board-next" in url and self._matches_advertiser(url):
+                if kept_board is None:
+                    kept_board = page
+                    continue
+            if (
+                kept_overview is None
+                and ("uni-prom" in url or "overall-prom" in url)
+                and "/detail" not in url
+                and self._matches_advertiser(url)
+            ):
+                kept_overview = page
+                continue
+            with suppress(Exception):
+                await page.close()
+                closed += 1
+        return closed
+
     # --- target discovery -----------------------------------------------------
     async def _candidates(self) -> list[dict]:
         try:
@@ -715,8 +748,12 @@ class LiveBoardSnapshotReader:
                     await asyncio.sleep(0.5)
                 final_url = str(payload.get("url") or "")
                 if not self._matches_advertiser(final_url):
+                    await self._close_unneeded_qianchuan_pages(context, keep_page=None)
                     return "unknown"
-                return classify_session_state(str(payload.get("text") or ""), final_url)
+                state = classify_session_state(str(payload.get("text") or ""), final_url)
+                await self._close_unneeded_qianchuan_pages(context, keep_page=page)
+                created = False
+                return state
         except Exception:  # noqa: BLE001
             return "unknown"
         finally:
