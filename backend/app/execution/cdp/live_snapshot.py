@@ -4,7 +4,7 @@ import re
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -267,6 +267,7 @@ class LiveBoardSnapshotReader:
         page_marker: str = "board-next",
         room_name: str = "",
         room_id: str = "",
+        advertiser_id: str = "",
         timeout_seconds: float = 10,
         auto_open_pages: bool = False,
     ) -> None:
@@ -274,6 +275,7 @@ class LiveBoardSnapshotReader:
         self.page_marker = page_marker
         self.room_name = (room_name or "").strip()
         self.room_id = (room_id or "").strip()
+        self.advertiser_id = (advertiser_id or "").strip()
         self.timeout_seconds = timeout_seconds
         self.auto_open_pages = auto_open_pages
 
@@ -472,6 +474,29 @@ class LiveBoardSnapshotReader:
             return False
         return await self._open_url(url)
 
+    def _board_discovery_target(self, today: str) -> str:
+        """Build the dated campaign-list URL without dropping the account id.
+
+        Missing material-page cache used to leave ``aavid`` empty, which made
+        Qianchuan redirect the discovery page to /login. Fall back to the
+        advertiser configured for this workspace so an existing login remains
+        usable.
+        """
+        aavid = ""
+        try:
+            from app.execution.cdp.material_reader import MATERIAL_PAGE_URL_PATH
+
+            remembered = MATERIAL_PAGE_URL_PATH.read_text(encoding="utf-8").strip()
+            aavid = (parse_qs(urlparse(remembered).query).get("aavid") or [""])[0]
+        except Exception:  # noqa: BLE001
+            aavid = ""
+        aavid = aavid or self.advertiser_id
+        target = "https://qianchuan.jinritemai.com/overall-prom?campaignType=1"
+        if aavid:
+            target += f"&aavid={quote(aavid)}"
+        target += f"&dateRange={today}%2C{today}"
+        return target
+
     async def _discover_board_url(self) -> str | None:
         """拿到【当前场次】的大屏 URL。
 
@@ -482,20 +507,8 @@ class LiveBoardSnapshotReader:
         from datetime import datetime as _dt
         from zoneinfo import ZoneInfo as _Zone
 
-        aavid = ""
-        try:
-            from app.execution.cdp.material_reader import MATERIAL_PAGE_URL_PATH
-
-            remembered = MATERIAL_PAGE_URL_PATH.read_text(encoding="utf-8").strip()
-            aavid = (parse_qs(urlparse(remembered).query).get("aavid") or [""])[0]
-        except (OSError, Exception):  # noqa: BLE001
-            aavid = ""
         today = _dt.now(_Zone("Asia/Shanghai")).strftime("%Y-%m-%d")
-        target = "https://qianchuan.jinritemai.com/overall-prom?campaignType=1"
-        if aavid:
-            target += f"&aavid={aavid}"
-        # 只要日期，别带了一堆旧的筛选参数
-        target += f"&dateRange={today}%2C{today}"
+        target = self._board_discovery_target(today)
         try:
             from playwright.async_api import async_playwright
         except Exception:  # noqa: BLE001

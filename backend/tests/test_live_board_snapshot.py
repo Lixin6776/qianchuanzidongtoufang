@@ -193,3 +193,22 @@ async def test_find_target_never_opens_pages_when_auto_open_disabled(monkeypatch
 
     with pytest.raises(RuntimeError, match="未找到已打开的千川直播大屏"):
         await reader._find_target()
+
+
+def test_board_discovery_url_uses_configured_advertiser_when_material_url_missing(monkeypatch):
+    from app.execution.cdp import material_reader
+
+    class _MissingPath:
+        def read_text(self, encoding="utf-8"):
+            raise OSError("missing material page cache")
+
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="1882095537817612",
+    )
+    monkeypatch.setattr(material_reader, "MATERIAL_PAGE_URL_PATH", _MissingPath())
+
+    url = reader._board_discovery_target("2026-11-30")
+
+    assert "aavid=1882095537817612" in url
+    assert "dateRange=2026-11-30%2C2026-11-30" in url
