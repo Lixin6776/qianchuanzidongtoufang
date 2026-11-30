@@ -882,6 +882,8 @@ export type WorkspaceRecord = {
   url: string;
   status: "stopped" | "starting" | "running" | "stopping" | string;
   pid?: number | null;
+  imported?: boolean;
+  managed?: boolean;
   created_at?: string;
   updated_at?: string;
   code_commit?: string;
@@ -934,6 +936,27 @@ export async function createWorkspace(payload: {
   }
   return response.json();
 }
+
+export async function importWorkspace(payload: {
+  name: string;
+  path: string;
+  backend_port: number | null;
+  cdp_port: number | null;
+  room_name: string;
+  account_id: string;
+}): Promise<WorkspaceRecord> {
+  const response = await fetch(`${API_BASE}/api/workspaces/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Workspace import failed");
+  }
+  return response.json();
+}
+
 
 export async function startWorkspace(id: string): Promise<WorkspaceRecord> {
   const response = await fetch(`${API_BASE}/api/workspaces/${id}/start`, { method: "POST" });

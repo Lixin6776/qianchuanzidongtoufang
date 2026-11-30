@@ -9,6 +9,7 @@ const syncWorkspace = vi.fn();
 const backupWorkspace = vi.fn();
 const deleteWorkspace = vi.fn();
 const restoreWorkspace = vi.fn();
+const importWorkspace = vi.fn();
 
 vi.mock("../lib/api", () => ({
   getWorkspaceOverview: (...args: unknown[]) => getWorkspaceOverview(...args),
@@ -18,7 +19,8 @@ vi.mock("../lib/api", () => ({
   syncWorkspace: (...args: unknown[]) => syncWorkspace(...args),
   backupWorkspace: (...args: unknown[]) => backupWorkspace(...args),
   deleteWorkspace: (...args: unknown[]) => deleteWorkspace(...args),
-  restoreWorkspace: (...args: unknown[]) => restoreWorkspace(...args)
+  restoreWorkspace: (...args: unknown[]) => restoreWorkspace(...args),
+  importWorkspace: (...args: unknown[]) => importWorkspace(...args)
 }));
 
 import { WorkspaceManagerPanel } from "../components/WorkspaceManagerPanel";
@@ -57,6 +59,13 @@ beforeEach(() => {
     restored: true,
     backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1.zip",
     safety_backup_path: "D:\\qianchuan-workspaces\\backups\\ws-1-safety.zip"
+  });
+  importWorkspace.mockResolvedValue({
+    ...workspace,
+    id: "ws-imported",
+    name: "已有工作台",
+    imported: true,
+    managed: false
   });
 });
 
@@ -123,4 +132,28 @@ test("workspace can restore its latest backup", async () => {
   fireEvent.click(screen.getByRole("button", { name: "恢复最近备份" }));
   await waitFor(() => expect(restoreWorkspace).toHaveBeenCalledWith("ws-1"));
   expect(await screen.findByText(/备份已恢复/)).toBeInTheDocument();
+});
+
+test("workspace manager imports an existing workspace without deleting its files", async () => {
+  render(<WorkspaceManagerPanel />);
+
+  await screen.findByText("账户A-直播间1");
+  fireEvent.change(screen.getByLabelText("已有工作台路径"), {
+    target: { value: "D:\\old-workspace" }
+  });
+  fireEvent.change(screen.getByLabelText("导入名称"), {
+    target: { value: "已有工作台" }
+  });
+  fireEvent.click(screen.getByRole("button", { name: "导入工作台" }));
+
+  await waitFor(() =>
+    expect(importWorkspace).toHaveBeenCalledWith({
+      name: "已有工作台",
+      path: "D:\\old-workspace",
+      backend_port: null,
+      cdp_port: null,
+      room_name: "",
+      account_id: ""
+    })
+  );
 });

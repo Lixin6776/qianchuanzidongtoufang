@@ -237,3 +237,42 @@ def test_workspace_restore_rejects_unsafe_backup_path(tmp_path):
         assert "备份" in str(exc)
     else:
         raise AssertionError("unsafe backup path should be rejected")
+
+def test_import_existing_workspace_does_not_manage_or_delete_source_files(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    existing = tmp_path / "existing"
+    (existing / "backend" / "app").mkdir(parents=True)
+    (existing / "backend" / "app" / "main.py").write_text("app", encoding="utf-8")
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    manager._port_open = lambda port: False
+
+    item = manager.import_workspace(
+        name="已有工作台",
+        path=existing,
+        backend_port=8100,
+        cdp_port=9300,
+        room_name="直播间",
+        account_id="acct",
+    )
+
+    assert item["imported"] is True
+    assert item["managed"] is False
+    assert Path(item["path"]) == existing.resolve()
+    result = manager.delete_workspace(item["id"])
+    assert result["deleted"] is True
+    assert existing.exists()
+    assert manager.list_workspaces() == []
+
+
+def test_import_existing_workspace_rejects_current_source(tmp_path):
+    source = tmp_path / "source"
+    (source / "backend" / "app").mkdir(parents=True)
+    (source / "backend" / "app" / "main.py").write_text("app", encoding="utf-8")
+    manager = WorkspaceManager(root=tmp_path / "workspaces", source_root=source)
+    try:
+        manager.import_workspace(name="当前工作台", path=source)
+    except ValueError as exc:
+        assert "当前工作台" in str(exc)
+    else:
+        raise AssertionError("current source workspace should be rejected")

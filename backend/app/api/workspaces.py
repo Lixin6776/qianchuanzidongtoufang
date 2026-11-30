@@ -6,6 +6,15 @@ from app.services.workspace_manager import WorkspaceManager
 router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
 
 
+class WorkspaceImport(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    path: str = Field(min_length=1)
+    backend_port: int | None = None
+    cdp_port: int | None = None
+    room_name: str = ""
+    account_id: str = ""
+
+
 class WorkspaceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     room_name: str = ""
@@ -15,6 +24,21 @@ class WorkspaceCreate(BaseModel):
 @router.get("")
 def list_workspaces() -> list[dict]:
     return WorkspaceManager().list_workspaces()
+
+
+@router.post("/import", status_code=201)
+def import_workspace(payload: WorkspaceImport) -> dict:
+    try:
+        return WorkspaceManager().import_workspace(
+            name=payload.name,
+            path=payload.path,
+            backend_port=payload.backend_port,
+            cdp_port=payload.cdp_port,
+            room_name=payload.room_name,
+            account_id=payload.account_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/overview")

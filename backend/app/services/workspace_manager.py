@@ -107,6 +107,8 @@ class WorkspaceManager:
     def stop_workspace(self, workspace_id: str) -> dict:
         item = self._get(workspace_id)
         pid = item.get("pid")
+        if item.get("imported") and not pid and self._port_open(int(item["backend_port"])):
+            raise ValueError("该工作台不是由管理器启动的，请在原启动方式中停止")
         if pid:
             self._terminate_process(int(pid))
         item["status"] = "stopped"
@@ -183,6 +185,58 @@ class WorkspaceManager:
         except ProcessLookupError:
             return
 
+    def import_workspace(
+        self,
+        *,
+        name: str,
+        path: str | Path,
+        backend_port: int | None = None,
+        cdp_port: int | None = None,
+        room_name: str = "",
+        account_id: str = "",
+    ) -> dict:
+        clean_name = name.strip()
+        if not clean_name:
+            raise ValueError("工作台名称不能为空")
+        workspace_path = Path(path).expanduser().resolve()
+        if workspace_path == self.source_root.resolve():
+            raise ValueError("不能导入当前工作台：当前正在使用的工作台")
+        if not (workspace_path / "backend" / "app" / "main.py").is_file():
+            raise ValueError("目标目录不是有效的工作台目录")
+        items = self._read()
+        if any(item.get("name") == clean_name for item in items):
+            raise ValueError("已存在同名工作台")
+        if any(Path(item.get("path") or "").resolve() == workspace_path for item in items):
+            raise ValueError("该工作台已经导入")
+        used_backend = {int(item.get("backend_port") or 0) for item in items}
+        used_cdp = {int(item.get("cdp_port") or 0) for item in items}
+        selected_backend = self._validated_port(backend_port, used_backend, 8000)
+        selected_cdp = self._validated_port(cdp_port, used_cdp, 9222)
+        workspace_id = f"ws-{uuid.uuid4().hex[:8]}"
+        item = {
+            "id": workspace_id,
+            "name": clean_name,
+            "room_name": room_name.strip(),
+            "account_id": account_id.strip(),
+            "path": str(workspace_path),
+            "backend_port": selected_backend,
+            "cdp_port": selected_cdp,
+            "cdp_endpoint": f"http://127.0.0.1:{selected_cdp}",
+            "profile_dir": str(workspace_path / "chrome-profile"),
+            "url": f"http://127.0.0.1:{selected_backend}",
+            "status": "running" if self._port_open(selected_backend) else "stopped",
+            "pid": None,
+            "managed": False,
+            "imported": True,
+            "created_at": datetime.now(UTC).isoformat(),
+            "updated_at": datetime.now(UTC).isoformat(),
+            "code_commit": self._path_commit(workspace_path),
+        }
+        items.append(item)
+        self._write(items)
+        return item
+
+
     async def overview_workspaces(self) -> list[dict]:
         items = self.list_workspaces()
 
@@ -223,6 +277,8 @@ class WorkspaceManager:
 
     def sync_workspace(self, workspace_id: str) -> dict:
         item = self._get(workspace_id)
+        if item.get("imported"):
+            raise ValueError("导入的工作台不支持一键更新，请在其原目录更新")
         if self._port_open(int(item.get("backend_port") or 0)):
             raise ValueError("请先停止工作台再更新代码")
         path = Path(item["path"])
@@ -344,10 +400,34 @@ class WorkspaceManager:
             raise ValueError("请先停止工作台再删除")
         backup = self.backup_workspace(workspace_id)
         path = self._safe_workspace_path(item)
-        self._remove_workspace_tree(path)
+        if item.get("managed", True):
+            self._remove_workspace_tree(path)
         items = [current for current in self._read() if current.get("id") != workspace_id]
         self._write(items)
-        return {"deleted": True, "backup_path": backup["path"]}
+        return {"deleted": True, "backup_path": backup["path"], "source_preserved": not item.get("managed", True)}
+
+    @staticmethod
+    def _validated_port(value: int | None, used: set[int], start: int) -> int:
+        if value is None:
+            return WorkspaceManager._find_free_port(start, used)
+        port = int(value)
+        if port < 1 or port > 65535 or port in used:
+            raise ValueError("端口无效或已被其他工作台占用")
+        return port
+
+    @staticmethod
+    def _path_commit(path: Path) -> str:
+        if not (path / ".git").exists():
+            return "unknown"
+        result = subprocess.run(
+            ["git", "-C", str(path), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        return result.stdout.strip() if result.returncode == 0 else "unknown"
+
 
     def _source_commit(self) -> str:
         if not (self.source_root / ".git").exists():
@@ -403,6 +483,10 @@ class WorkspaceManager:
 
     def _safe_workspace_path(self, item: dict) -> Path:
         path = Path(item["path"]).resolve()
+        if item.get("imported"):
+            if not path.is_dir():
+                raise ValueError("导入的工作台目录不存在")
+            return path
         root = self.worktrees_dir.resolve()
         try:
             path.relative_to(root)

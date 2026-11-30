@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 import {
   createWorkspace,
+  importWorkspace,
   getWorkspaceOverview,
   startWorkspace,
   stopWorkspace,
@@ -26,6 +27,14 @@ export function WorkspaceManagerPanel() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [importForm, setImportForm] = useState({
+    name: "",
+    path: "",
+    backend_port: "",
+    cdp_port: "",
+    room_name: "",
+    account_id: ""
+  });
   const [form, setForm] = useState({
     name: "",
     room_name: "",
@@ -116,6 +125,39 @@ export function WorkspaceManagerPanel() {
   }
 
 
+  async function submitImport(event: FormEvent) {
+    event.preventDefault();
+    if (!importForm.name.trim() || !importForm.path.trim()) {
+      setError("请填写导入名称和工作台路径。");
+      return;
+    }
+    setBusy("import");
+    setError("");
+    setNotice("");
+    try {
+      const created = await importWorkspace({
+        name: importForm.name.trim(),
+        path: importForm.path.trim(),
+        backend_port: importForm.backend_port ? Number(importForm.backend_port) : null,
+        cdp_port: importForm.cdp_port ? Number(importForm.cdp_port) : null,
+        room_name: importForm.room_name.trim(),
+        account_id: importForm.account_id.trim()
+      });
+      setItems((current) =>
+        current.some((item) => item.id === created.id)
+          ? current.map((item) => (item.id === created.id ? created : item))
+          : [...current, created]
+      );
+      setImportForm({ name: "", path: "", backend_port: "", cdp_port: "", room_name: "", account_id: "" });
+      setNotice("已有工作台已导入；原目录不会被移动或删除。");
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "工作台导入失败。");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!form.name.trim()) {
@@ -193,6 +235,7 @@ export function WorkspaceManagerPanel() {
                 type="button"
                 disabled={busy === item.id || item.status === "running"}
                 onClick={() => void run(item.id, () => syncWorkspace(item.id))}
+                style={{ display: item.imported ? "none" : undefined }}
               >
                 更新代码
               </button>
@@ -218,7 +261,7 @@ export function WorkspaceManagerPanel() {
                 disabled={busy === item.id || item.status === "running"}
                 onClick={() => void handleDelete(item)}
               >
-                删除
+                {item.imported ? "移除管理" : "删除"}
               </button>
               {item.status === "running" ? (
                 <button
@@ -295,6 +338,37 @@ export function WorkspaceManagerPanel() {
           </button>
         </form>
       </section>
+      <details className="workspace-import-card">
+        <summary>导入已有工作台</summary>
+        <p>只登记已有目录，不复制、不移动、不删除原文件；移除管理时也保留原目录。</p>
+        <form onSubmit={(event) => void submitImport(event)}>
+          <label>
+            导入名称
+            <input className="form-control" value={importForm.name} onChange={(event) => setImportForm({ ...importForm, name: event.target.value })} />
+          </label>
+          <label>
+            已有工作台路径
+            <input className="form-control" value={importForm.path} onChange={(event) => setImportForm({ ...importForm, path: event.target.value })} placeholder="D:\\old-workspace" />
+          </label>
+          <label>
+            导入后台端口
+            <input className="form-control" inputMode="numeric" value={importForm.backend_port} onChange={(event) => setImportForm({ ...importForm, backend_port: event.target.value })} placeholder="留空自动分配" />
+          </label>
+          <label>
+            导入 CDP 端口
+            <input className="form-control" inputMode="numeric" value={importForm.cdp_port} onChange={(event) => setImportForm({ ...importForm, cdp_port: event.target.value })} placeholder="留空自动分配" />
+          </label>
+          <label>
+            导入直播间名称
+            <input className="form-control" value={importForm.room_name} onChange={(event) => setImportForm({ ...importForm, room_name: event.target.value })} />
+          </label>
+          <label>
+            导入账户 ID
+            <input className="form-control" value={importForm.account_id} onChange={(event) => setImportForm({ ...importForm, account_id: event.target.value })} />
+          </label>
+          <button className="button-primary" type="submit" disabled={busy === "import"}>导入工作台</button>
+        </form>
+      </details>
     </div>
   );
 }

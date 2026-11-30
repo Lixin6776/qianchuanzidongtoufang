@@ -3707,3 +3707,37 @@ a.button-outline {
 @media (max-width: 760px) {
   .workspace-live-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.workspace-import-card {
+  padding: 12px 14px;
+  border: 1px dashed #d3dfee;
+  border-radius: 10px;
+  background: #f8fbfe;
+}
+.workspace-import-card summary {
+  color: #405d82;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.workspace-import-card > p {
+  margin: 8px 0;
+  color: #74869d;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.workspace-import-card form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.workspace-import-card label {
+  display: grid;
+  gap: 5px;
+  color: #61758f;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .workspace-import-card form { grid-template-columns: 1fr; }
+}
