@@ -3,6 +3,30 @@ import { describe, expect, test, vi } from "vitest";
 
 import { OpsTaskPanel } from "../components/OpsTaskPanel";
 
+
+const learningSummary = {
+  positive: 5,
+  negative: 2,
+  inconclusive: 1,
+  blocked: 0,
+  evaluated: 7,
+  min_sample: 5,
+  actions: [
+    {
+      action: "收缩低效消耗",
+      positive: 5,
+      negative: 1,
+      inconclusive: 0,
+      blocked: 0,
+      evaluated: 6,
+      positive_rate: 5 / 6,
+      confidence: "low",
+      recommendation: "历史反馈偏正向，可在后续决策中优先参考，但仍需人工确认"
+    }
+  ],
+  note: "仅统计当前工作台账户内的决策结果；样本不足时不自动调整规则，不跨账户共用经验。"
+};
+const loadLearningSummary = vi.fn().mockResolvedValue(learningSummary);
 function task(id: string, overrides: Record<string, unknown> = {}) {
   return {
     id,
@@ -44,7 +68,7 @@ test("ops task panel shows 10 and 30 minute verification evidence", async () => 
     })
   ]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
 
   expect(await screen.findByText("10 分钟：ROI 2.15（+0.15）")).toBeInTheDocument();
   expect(screen.getByText("30 分钟：ROI 2.20（+0.20）")).toBeInTheDocument();
@@ -58,7 +82,7 @@ test("task filters separate pending, verifying and completed work", async () => 
     task("done", { title: "已完成任务", status: "done" })
   ]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
   await screen.findByText("待处理任务");
 
   fireEvent.click(screen.getByRole("button", { name: /验证中/ }));
@@ -75,7 +99,7 @@ test("task board refreshes verification data automatically", async () => {
   vi.useFakeTimers();
   const loadTasks = vi.fn().mockResolvedValue([task("task-1")]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={1000} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={1000} />);
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
@@ -98,7 +122,7 @@ test("overdue tasks are marked and available in the attention filter", async () 
     task("normal", { title: "普通任务", due_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString() })
   ]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
   await screen.findByText("超时任务");
 
   expect(screen.getByText("已超时")).toBeInTheDocument();
@@ -133,7 +157,7 @@ test("decision ticket shows account scope, evidence, expected effect and observa
     })
   ]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
 
   expect(await screen.findByText(/账户 account-1/)).toBeInTheDocument();
   expect(screen.getByText(/直播间 A/)).toBeInTheDocument();
@@ -158,8 +182,17 @@ test("decision ticket displays structured outcome", async () => {
     })
   ]);
 
-  render(<OpsTaskPanel loadTasks={loadTasks} refreshMs={0} />);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
 
   expect(await screen.findByText("正向反馈")).toBeInTheDocument();
   expect(screen.getByText(/10 分钟 ROI 2.15/)).toBeInTheDocument();
+});
+
+test("decision learning panel shows action feedback and sample gating", async () => {
+  const loadTasks = vi.fn().mockResolvedValue([]);
+  render(<OpsTaskPanel loadLearningSummary={loadLearningSummary} loadTasks={loadTasks} refreshMs={0} />);
+  expect(await screen.findByText("决策学习反馈")).toBeInTheDocument();
+  expect(screen.getByText("收缩低效消耗")).toBeInTheDocument();
+  expect(screen.getByText("83.3%")).toBeInTheDocument();
+  expect(screen.getByText(/最小样本 5 条/)).toBeInTheDocument();
 });

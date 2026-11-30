@@ -133,6 +133,16 @@ vi.mock("../lib/api", () => ({
   evaluateMaterialExperiment: vi.fn().mockResolvedValue({}),
   stopMaterialExperiment: vi.fn().mockResolvedValue({}),
   getOpsTasks: vi.fn().mockResolvedValue([]),
+  getDecisionLearningSummary: vi.fn().mockResolvedValue({
+    positive: 0,
+    negative: 0,
+    inconclusive: 0,
+    blocked: 0,
+    evaluated: 0,
+    min_sample: 5,
+    actions: [],
+    note: "测试"
+  }),
   createOpsTask: vi.fn().mockResolvedValue({}),
   updateOpsTask: vi.fn().mockResolvedValue({}),
   getExecutionFeedback: vi.fn().mockResolvedValue([

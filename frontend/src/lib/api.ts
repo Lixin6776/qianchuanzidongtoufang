@@ -252,6 +252,36 @@ export async function updateOpsTask(id: string, payload: Record<string, unknown>
   if (!response.ok) throw new Error("Ops task update failed");
   return response.json();
 }
+export type DecisionLearningAction = {
+  action: string;
+  positive: number;
+  negative: number;
+  inconclusive: number;
+  blocked: number;
+  evaluated: number;
+  positive_rate: number | null;
+  confidence: "insufficient" | "low" | "medium" | "high" | string;
+  recommendation: string;
+};
+
+export type DecisionLearningSummary = {
+  positive: number;
+  negative: number;
+  inconclusive: number;
+  blocked: number;
+  evaluated: number;
+  min_sample: number;
+  actions: DecisionLearningAction[];
+  note: string;
+};
+
+export async function getDecisionLearningSummary(): Promise<DecisionLearningSummary> {
+  const response = await fetch(`${API_BASE}/api/ops-tasks/learning-summary`);
+  if (!response.ok) throw new Error("Failed to load decision learning summary");
+  return response.json();
+}
+
+
 export type ApiConnectionStatus = {
   configured: boolean;
   provider_preference: "api" | "cdp";

@@ -8,6 +8,7 @@ from app.config import settings
 from app.db import get_db
 from app.schemas import OpsTaskCreate, OpsTaskRead, OpsTaskUpdate
 from app.services import local_config
+from app.services.decision_learning import build_decision_learning_summary
 from app.services.decision_loop import compute_task_verification
 from app.services.ops_tasks import OpsTaskService
 
@@ -31,6 +32,14 @@ def list_ops_tasks(
     service = OpsTaskService(db)
     reports = request.app.state.live_watch_service.store.list_logs(limit=5000)
     return [_task_read(task, reports) for task in service.list()]
+
+
+@router.get("/learning-summary")
+def decision_learning_summary(
+    db: Annotated[Session, Depends(get_db)],
+    min_sample: int = Query(default=5, ge=1, le=100),
+) -> dict:
+    return build_decision_learning_summary(OpsTaskService(db).list(), min_sample=min_sample)
 
 
 @router.post("", response_model=OpsTaskRead, status_code=201)

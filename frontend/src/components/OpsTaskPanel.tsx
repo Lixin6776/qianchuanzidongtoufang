@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { createOpsTask, getOpsTasks, updateOpsTask } from "../lib/api";
+import {
+  createOpsTask,
+  getDecisionLearningSummary,
+  getOpsTasks,
+  updateOpsTask,
+  type DecisionLearningSummary
+} from "../lib/api";
 
 type VerificationWindow = {
   target_minutes: number;
@@ -151,13 +157,16 @@ function decisionQualityLabel(decision: DecisionContext): string {
 
 export function OpsTaskPanel({
   loadTasks = getOpsTasks,
+  loadLearningSummary = getDecisionLearningSummary,
   refreshMs = 30_000
 }: {
   loadTasks?: () => Promise<OpsTask[]>;
+  loadLearningSummary?: () => Promise<DecisionLearningSummary>;
   refreshMs?: number;
 }) {
   const [tasks, setTasks] = useState<OpsTask[]>([]);
   const [loading, setLoading] = useState(true);
+  const [learning, setLearning] = useState<DecisionLearningSummary | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<TaskFilter>("all");
@@ -177,6 +186,11 @@ export function OpsTaskPanel({
     const next = await loadTasks();
     setTasks(next);
     setLastRefreshedAt(new Date().toLocaleTimeString("zh-CN"));
+    try {
+      setLearning(await loadLearningSummary());
+    } catch {
+      setLearning(null);
+    }
   }
 
   useEffect(() => {
@@ -186,6 +200,12 @@ export function OpsTaskPanel({
         const next = await loadTasks();
         if (!active) return;
         setTasks(next);
+        try {
+          const summary = await loadLearningSummary();
+          if (active) setLearning(summary);
+        } catch {
+          if (active) setLearning(null);
+        }
         setLastRefreshedAt(new Date().toLocaleTimeString("zh-CN"));
         setError("");
       } catch {
@@ -200,7 +220,7 @@ export function OpsTaskPanel({
       active = false;
       if (timer !== null) window.clearInterval(timer);
     };
-  }, [loadTasks, refreshMs]);
+  }, [loadLearningSummary, loadTasks, refreshMs]);
 
   async function run(id: string, action: () => Promise<unknown>) {
     setBusy(id);
@@ -314,6 +334,30 @@ export function OpsTaskPanel({
       <p className="monitor-signal">
         决策单把盯盘、素材、复盘和策略建议收敛成可确认、可执行、可验证的动作；账户写操作仍需人工确认。
       </p>
+      {learning ? (
+        <section className="decision-learning-panel">
+          <header>
+            <div>
+              <strong>决策学习反馈</strong>
+              <span>最小样本 {learning.min_sample} 条；样本不足时不调整规则</span>
+            </div>
+            <em>正向 {learning.positive} · 负向 {learning.negative} · 不明确 {learning.inconclusive} · 阻断 {learning.blocked}</em>
+          </header>
+          {learning.actions.length ? (
+            <div className="decision-learning-actions">
+              {learning.actions.slice(0, 6).map((item) => (
+                <article key={item.action}>
+                  <strong>{item.action}</strong>
+                  <span>{item.positive} 正向 / {item.negative} 负向 · 样本 {item.evaluated}</span>
+                  <code>{item.positive_rate == null ? "--" : `${(item.positive_rate * 100).toFixed(1)}%`}</code>
+                  <small>{item.recommendation}</small>
+                </article>
+              ))}
+            </div>
+          ) : <p className="monitor-signal">累计决策结果后，这里会显示账户内动作反馈。</p>}
+          <p className="decision-learning-note">{learning.note}</p>
+        </section>
+      ) : null}
       {error ? <div className="module-error">{error}</div> : null}
 
       <section className="module-stack">
