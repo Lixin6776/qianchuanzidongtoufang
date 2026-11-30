@@ -67,16 +67,22 @@ def parse_cdp_history(overview_payload: dict, daily_payload: dict) -> dict[str, 
         totals = rows[0].get("Metrics", {}) if rows and isinstance(rows[0], dict) else {}
 
     spend = _first_value(
+        _item_value(totals, "stat_cost"),
         _item_value(totals, "stat_cost_for_overall_roi2"),
         _item_value(totals, "stat_cost_for_roi2"),
     )
     gmv = _item_value(totals, "total_order_settle_amount_for_roi2_1h")
     pay_gmv = _item_value(totals, "total_pay_order_gmv_include_coupon_for_roi2")
     orders = _item_value(totals, "total_order_settle_count_for_roi2_1h")
-    roi = _item_value(totals, "total_prepay_and_pay_settle_overall_roi2_1h")
+    roi = _first_value(
+        _item_value(totals, "total_prepay_and_pay_settle_overall_roi2_1h"),
+        _item_value(totals, "total_prepay_and_pay_settle_roi2_1h"),
+        _item_value(totals, "total_prepay_and_pay_order_roi2"),
+    )
     refund_rate = _item_value(totals, "total_refund_order_gmv_for_roi2_1h_rate")
-    cost_per_order = _item_value(
-        totals, "total_cost_per_pay_order_settle_for_overall_roi2_1h"
+    cost_per_order = _first_value(
+        _item_value(totals, "total_cost_per_pay_order_settle_for_overall_roi2_1h"),
+        _item_value(totals, "total_cost_per_pay_order_for_roi2"),
     )
     summary = {
         "spend": spend,
@@ -99,6 +105,7 @@ def parse_cdp_history(overview_payload: dict, daily_payload: dict) -> dict[str, 
         if not day or not isinstance(metrics, Mapping):
             continue
         day_spend = _first_value(
+            _item_value(metrics, "stat_cost"),
             _item_value(metrics, "stat_cost_for_overall_roi2"),
             _item_value(metrics, "stat_cost_for_roi2"),
         )
@@ -113,14 +120,17 @@ def parse_cdp_history(overview_payload: dict, daily_payload: dict) -> dict[str, 
                     metrics, "total_pay_order_gmv_include_coupon_for_roi2"
                 ),
                 "orders": int(day_orders) if day_orders is not None else None,
-                "roi": _item_value(
-                    metrics, "total_prepay_and_pay_settle_overall_roi2_1h"
+                "roi": _first_value(
+                    _item_value(metrics, "total_prepay_and_pay_settle_overall_roi2_1h"),
+                    _item_value(metrics, "total_prepay_and_pay_settle_roi2_1h"),
+                    _item_value(metrics, "total_prepay_and_pay_order_roi2"),
                 ),
                 "refund_rate": _item_value(
                     metrics, "total_refund_order_gmv_for_roi2_1h_rate"
                 ),
-                "cost_per_order": _item_value(
-                    metrics, "total_cost_per_pay_order_settle_for_overall_roi2_1h"
+                "cost_per_order": _first_value(
+                    _item_value(metrics, "total_cost_per_pay_order_settle_for_overall_roi2_1h"),
+                    _item_value(metrics, "total_cost_per_pay_order_for_roi2"),
                 ),
             }
         )

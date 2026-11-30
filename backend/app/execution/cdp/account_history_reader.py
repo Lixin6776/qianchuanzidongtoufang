@@ -14,15 +14,15 @@ from playwright.async_api import async_playwright
 
 from app.services.account_history import parse_cdp_history
 
-ACCOUNT_HISTORY_PAGE = "https://qianchuan.jinritemai.com/overall-prom"
+ACCOUNT_HISTORY_PAGE = "https://qianchuan.jinritemai.com/uni-prom"
 CDP_CONNECT_TIMEOUT_MS = 30_000
 
 
 def build_history_url(account_id: str, start_date: date, end_date: date) -> str:
     date_range = quote(f"{start_date.isoformat()},{end_date.isoformat()}", safe="")
     return (
-        f"{ACCOUNT_HISTORY_PAGE}?campaignType=1&aavid={quote(str(account_id), safe='')}"
-        f"&dateRange={date_range}&uniTab=ad"
+        f"{ACCOUNT_HISTORY_PAGE}?aavid={quote(str(account_id), safe='')}&ct=1"
+        f"&dr={date_range}&uniTab=ad"
     )
 
 
