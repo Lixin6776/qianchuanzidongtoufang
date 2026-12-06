@@ -121,3 +121,27 @@ test("test connection uses the current unsaved form values", async () => {
   );
   expect(save).not.toHaveBeenCalled();
 });
+
+
+test("save failure shows the backend explanation instead of a generic message", async () => {
+  const load = vi.fn().mockResolvedValue({
+    configured: true,
+    base_url: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    api_key_configured: true
+  });
+  const save = vi.fn().mockRejectedValue(
+    new Error("切换服务商时必须填写当前服务商的 API Key，不能复用旧 Key")
+  );
+
+  render(<LlmConnectionPanel load={load} save={save} test={vi.fn()} />);
+  await waitFor(() => expect(load).toHaveBeenCalled());
+  fireEvent.change(screen.getByLabelText("大模型服务商"), {
+    target: { value: "openai" }
+  });
+  fireEvent.click(screen.getByRole("button", { name: "保存配置" }));
+
+  expect(
+    await screen.findByText("切换服务商时必须填写当前服务商的 API Key，不能复用旧 Key")
+  ).toBeInTheDocument();
+});

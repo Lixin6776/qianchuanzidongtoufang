@@ -163,3 +163,120 @@ def test_test_llm_connection_does_not_reuse_stored_key_for_different_provider(cl
 
     assert response.status_code == 400
     assert "当前服务商" in response.json()["detail"]
+
+
+def test_save_llm_connection_rejects_provider_switch_without_new_key(client, monkeypatch):
+    import app.api.llm_connection as module
+
+    monkeypatch.setattr(module.settings, "llm_base_url", "https://api.deepseek.com")
+    monkeypatch.setattr(module.settings, "llm_model", "deepseek-chat")
+    monkeypatch.setattr(module.settings, "llm_api_key", "old-provider-key")
+    save_calls = []
+    monkeypatch.setattr(module, "save_llm_config", lambda *args, **kwargs: save_calls.append(kwargs))
+
+    response = client.post(
+        "/api/llm-connection/config",
+        json={
+            "base_url": "https://api.moonshot.cn/v1",
+            "model": "moonshot-v1-32k",
+            "api_key": "",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "当前服务商" in response.json()["detail"]
+    assert save_calls == []
+
+
+def test_test_llm_connection_allows_model_change_with_same_provider(client, monkeypatch):
+    import app.api.llm_connection as module
+
+    captured = {}
+
+    class FakeProvider:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+        async def complete(self, messages, tools):
+            return LLMResponse(content="OK")
+
+    monkeypatch.setattr(module.settings, "llm_base_url", "https://api.deepseek.com")
+    monkeypatch.setattr(module.settings, "llm_model", "deepseek-chat")
+    monkeypatch.setattr(module.settings, "llm_api_key", "same-provider-key")
+    monkeypatch.setattr(module, "DeepSeekProvider", FakeProvider)
+
+    response = client.post(
+        "/api/llm-connection/test",
+        json={
+            "base_url": "https://api.deepseek.com",
+            "model": "deepseek-reasoner",
+            "api_key": "",
+        },
+    )
+
+    assert response.status_code == 200
+    assert captured["model"] == "deepseek-reasoner"
+    assert captured["api_key"] == "same-provider-key"
+
+
+@pytest.mark.asyncio
+async def test_openai_compatible_accepts_full_chat_completions_url(monkeypatch):
+    import app.services.llm.openai_compatible as module
+
+    captured = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "OK"}}]}
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, *, headers, json):
+            captured["url"] = url
+            return FakeResponse()
+
+    monkeypatch.setattr(module.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+    provider = module.OpenAICompatibleProvider(
+        base_url="https://llm.example/v1/chat/completions",
+        api_key="secret-key",
+        model="test-model",
+    )
+
+    await provider.complete([module.LLMMessage(role="user", content="只回复 OK")], [])
+
+    assert captured["url"] == "https://llm.example/v1/chat/completions"
+
+
+def test_test_llm_connection_treats_full_endpoint_as_same_provider(client, monkeypatch):
+    import app.api.llm_connection as module
+
+    class FakeProvider:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+        async def complete(self, messages, tools):
+            return LLMResponse(content="OK")
+
+    monkeypatch.setattr(module.settings, "llm_base_url", "https://api.deepseek.com")
+    monkeypatch.setattr(module.settings, "llm_model", "deepseek-chat")
+    monkeypatch.setattr(module.settings, "llm_api_key", "same-provider-key")
+    monkeypatch.setattr(module, "DeepSeekProvider", FakeProvider)
+
+    response = client.post(
+        "/api/llm-connection/test",
+        json={
+            "base_url": "https://api.deepseek.com/chat/completions",
+            "model": "deepseek-chat",
+            "api_key": "",
+        },
+    )
+
+    assert response.status_code == 200

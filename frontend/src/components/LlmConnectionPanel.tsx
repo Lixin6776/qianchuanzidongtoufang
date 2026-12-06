@@ -81,8 +81,8 @@ export function LlmConnectionPanel({
       setStatus(updated);
       setApiKey("");
       setMessage("大模型配置已保存在本地。");
-    } catch {
-      setMessage("保存失败，请检查 API 地址、模型名称和 Key。");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "保存失败，请检查 API 地址、模型名称和 Key。");
     } finally {
       setBusy(false);
     }

@@ -24,6 +24,13 @@ class LlmTestRequest(BaseModel):
     api_key: str = ""
 
 
+def _normalize_base_url(base_url: str) -> str:
+    normalized = base_url.strip().rstrip("/")
+    if normalized.endswith("/chat/completions"):
+        normalized = normalized[: -len("/chat/completions")].rstrip("/")
+    return normalized
+
+
 def _is_local_endpoint(base_url: str) -> bool:
     host = (urlparse(base_url).hostname or "").lower()
     return host in {"127.0.0.1", "localhost", "::1"} or host.endswith(".local")
@@ -75,11 +82,24 @@ def llm_connection_status() -> dict:
 
 @router.post("/config")
 def save_llm_connection(payload: LlmConfigRequest) -> dict:
+    base_url = payload.base_url.strip()
+    supplied_key = payload.api_key.strip()
+    normalized_base_url = _normalize_base_url(base_url)
+    saved_base_url = _normalize_base_url(settings.llm_base_url)
+    if (
+        normalized_base_url != saved_base_url
+        and not supplied_key
+        and not _is_local_endpoint(base_url)
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="切换服务商时必须填写当前服务商的 API Key，不能复用旧 Key",
+        )
     save_llm_config(
         settings,
-        base_url=payload.base_url.strip(),
+        base_url=base_url,
         model=payload.model.strip(),
-        api_key=payload.api_key.strip(),
+        api_key=supplied_key,
     )
     return _status()
 
@@ -89,19 +109,14 @@ async def test_llm_connection(payload: LlmTestRequest | None = None) -> dict:
     base_url = (payload.base_url if payload and payload.base_url else settings.llm_base_url).strip()
     model = (payload.model if payload and payload.model else settings.llm_model).strip()
     supplied_key = payload.api_key.strip() if payload and payload.api_key else ""
-    normalized_base_url = base_url.rstrip("/")
-    saved_base_url = settings.llm_base_url.rstrip("/")
-    testing_different_provider = bool(
-        payload
-        and (payload.base_url or payload.model)
-        and (normalized_base_url != saved_base_url or model != settings.llm_model)
-    )
+    normalized_base_url = _normalize_base_url(base_url)
+    saved_base_url = _normalize_base_url(settings.llm_base_url)
+    testing_different_provider = bool(payload and normalized_base_url != saved_base_url)
     if testing_different_provider and not supplied_key and not _is_local_endpoint(base_url):
         raise HTTPException(
             status_code=400,
             detail="请填写当前服务商的 API Key，不能复用旧服务商的 Key",
         )
-    api_key = supplied_key or settings.llm_api_key
     api_key = supplied_key or settings.llm_api_key
     if not base_url or not model:
         raise HTTPException(status_code=400, detail="请先填写 API 地址和模型名称")
