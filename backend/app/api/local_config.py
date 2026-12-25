@@ -1,6 +1,6 @@
 """本机配置读写（界面用）。改的是 .local/config.json，不进仓库。"""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.services import local_config
@@ -32,5 +32,9 @@ def read_local_config() -> dict:
 
 @router.put("")
 def update_local_config(payload: LocalConfigPatch) -> dict:
+    if payload.aavid is not None:
+        account = payload.aavid.strip()
+        if account and not (account.isascii() and account.isdigit()):
+            raise HTTPException(status_code=422, detail="账户 ID 只能填写数字")
     saved = local_config.save(payload.model_dump(exclude_none=True))
     return {"saved": saved, "message": "已保存（下一次读取生效，不用重启）"}

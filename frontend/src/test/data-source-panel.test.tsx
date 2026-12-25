@@ -24,6 +24,13 @@ vi.mock("../lib/api", () => ({
 import { DataSourcePanel } from "../components/DataSourcePanel";
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  getCdpConnection.mockReset();
+  getAccountHistory.mockReset();
+  bootstrapAccountHistory.mockReset();
+  getApiConnectionStatus.mockReset();
+  getLocalConfig.mockReset();
+  saveLocalConfig.mockReset();
   getAccountHistory.mockResolvedValue({ account_id: "", configured: false, history: null });
   bootstrapAccountHistory.mockResolvedValue(null);
 });
@@ -175,4 +182,78 @@ test("读取60天任务启动后立刻显示进度，不让按钮静默等待", 
     finish?.(null);
     await Promise.resolve();
   });
+});
+
+
+test("保存直播间名称和账户 ID 后会回读生效值", async () => {
+  getCdpConnection.mockResolvedValue({ connected: true, pages: 1, qianchuan_pages: 1, error: null, endpoint: "x", browser: "" });
+  getApiConnectionStatus.mockResolvedValue({ configured: false, provider_preference: "cdp" });
+  getLocalConfig
+    .mockResolvedValueOnce({ saved: {}, effective: { room_name: "旧直播间", aavid: "111" } })
+    .mockResolvedValueOnce({
+      saved: { room_name: "新直播间", aavid: "1882095537817612" },
+      effective: { room_name: "新直播间", aavid: "1882095537817612" }
+    });
+  saveLocalConfig.mockResolvedValue({
+    saved: { room_name: "新直播间", aavid: "1882095537817612" },
+    message: "已保存"
+  });
+
+  render(<DataSourcePanel />);
+  await waitFor(() => expect(getLocalConfig).toHaveBeenCalledTimes(1));
+
+  fireEvent.change(screen.getByLabelText("直播间名称"), { target: { value: "新直播间" } });
+  fireEvent.change(screen.getByLabelText("账户 ID"), { target: { value: "1882095537817612" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+  await waitFor(() =>
+    expect(saveLocalConfig).toHaveBeenCalledWith({
+      room_name: "新直播间",
+      aavid: "1882095537817612"
+    })
+  );
+  expect(await screen.findByText(/当前生效：新直播间（账户 1882095537817612）/)).toBeInTheDocument();
+});
+
+test("定时刷新不会覆盖用户正在编辑的直播间配置", async () => {
+  getCdpConnection.mockResolvedValue({ connected: true, pages: 1, qianchuan_pages: 1, error: null, endpoint: "x", browser: "" });
+  getApiConnectionStatus.mockResolvedValue({ configured: false, provider_preference: "cdp" });
+  getLocalConfig.mockResolvedValue({
+    saved: { room_name: "旧直播间", aavid: "111" },
+    effective: { room_name: "旧直播间", aavid: "111" }
+  });
+
+  vi.useFakeTimers();
+  try {
+    render(<DataSourcePanel />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const roomInput = screen.getByLabelText("直播间名称");
+    fireEvent.change(roomInput, { target: { value: "正在输入的新直播间" } });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+
+    expect(roomInput).toHaveValue("正在输入的新直播间");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("保存失败时显示账户 ID 的具体错误", async () => {
+  getCdpConnection.mockResolvedValue({ connected: true, pages: 1, qianchuan_pages: 1, error: null, endpoint: "x", browser: "" });
+  getApiConnectionStatus.mockResolvedValue({ configured: false, provider_preference: "cdp" });
+  getLocalConfig.mockResolvedValue({ saved: {}, effective: {} });
+  saveLocalConfig.mockRejectedValue(new Error("账户 ID 只能填写数字"));
+
+  render(<DataSourcePanel />);
+  await waitFor(() => expect(getLocalConfig).toHaveBeenCalled());
+
+  fireEvent.change(screen.getByLabelText("账户 ID"), { target: { value: "abc" } });
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+
+  expect(await screen.findByText("账户 ID 只能填写数字")).toBeInTheDocument();
 });

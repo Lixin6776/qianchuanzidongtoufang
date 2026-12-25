@@ -178,3 +178,49 @@ def test_qianchuan_login_page_detection_ignores_business_workspace_login_url():
     assert is_qianchuan_login_page(
         "https://qianchuan.jinritemai.com/board-next?live_room_id=1"
     ) is False
+
+
+@pytest.mark.asyncio
+async def test_auto_connect_prefers_configured_workspace_profile(monkeypatch, tmp_path):
+    """工作台显式配置了独立浏览器目录时，auto 模式不能用日常 Chrome 目录。"""
+    from app.services import cdp_connection as conn
+
+    state = {"connected": False}
+    launched: list[list[str]] = []
+    workspace_profile = tmp_path / "room2-chrome"
+    default_profile = tmp_path / "default-chrome"
+    default_profile.mkdir()
+
+    async def fake_probe(endpoint, timeout=4.0):
+        return {
+            "endpoint": endpoint,
+            "connected": state["connected"],
+            "browser": "Chrome/155" if state["connected"] else None,
+            "pages": 1 if state["connected"] else 0,
+            "qianchuan_pages": 1 if state["connected"] else 0,
+            "login_pages": 0,
+            "error": None,
+        }
+
+    async def fake_sleep(_seconds):
+        return None
+
+    def fake_popen(args, **kwargs):
+        launched.append(list(args))
+        state["connected"] = True
+        return object()
+
+    monkeypatch.setattr(conn.settings, "browser_profile_dir", str(workspace_profile))
+    monkeypatch.setattr(conn, "probe", fake_probe)
+    monkeypatch.setattr(conn.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(conn, "_chrome_executable", lambda: "chrome.exe")
+    monkeypatch.setattr(conn, "_chrome_running", lambda: False)
+    monkeypatch.setattr(conn, "default_profile_dir", lambda: default_profile)
+    monkeypatch.setattr(conn.subprocess, "Popen", fake_popen)
+
+    status = await conn.connect("http://127.0.0.1:9222", mode="auto")
+
+    assert status["connected"] is True
+    assert status["profile_kind"] == "assistant"
+    assert status["profile"] == str(workspace_profile)
+    assert f"--user-data-dir={workspace_profile}" in launched[0]

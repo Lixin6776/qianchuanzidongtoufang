@@ -1077,7 +1077,10 @@ export async function saveLocalConfig(patch: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(patch)
   });
-  if (!response.ok) throw new Error("Failed to save local config");
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new Error(body?.detail || "Failed to save local config");
+  }
   clearGetCache("/api/local-config");
   return response.json();
 }

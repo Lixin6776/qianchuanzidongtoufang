@@ -63,7 +63,7 @@ export function DataSourcePanel() {
     advertiser_id: ""
   });
 
-  async function refresh() {
+  async function refresh(loadForm = false) {
     try {
       const accountHistory = await getAccountHistory();
       setHistory(accountHistory.history);
@@ -90,10 +90,12 @@ export function DataSourcePanel() {
     }
     try {
       const cfg = await getLocalConfig();
-      setForm({
-        room_name: cfg.saved?.room_name || "",
-        aavid: cfg.saved?.aavid || ""
-      });
+      if (loadForm) {
+        setForm({
+          room_name: cfg.saved?.room_name || "",
+          aavid: cfg.saved?.aavid || ""
+        });
+      }
       setEffective({
         room_name: cfg.effective?.room_name || "",
         aavid: cfg.effective?.aavid || ""
@@ -107,23 +109,32 @@ export function DataSourcePanel() {
     setBusy(true);
     setNotice("");
     try {
-      await saveLocalConfig(form);
+      await saveLocalConfig({
+        room_name: form.room_name.trim(),
+        aavid: form.aavid.trim()
+      });
       const cfg = await getLocalConfig();
+      setForm({
+        room_name: cfg.saved?.room_name || "",
+        aavid: cfg.saved?.aavid || ""
+      });
       setEffective({
         room_name: cfg.effective?.room_name || "",
         aavid: cfg.effective?.aavid || ""
       });
       setNotice("已保存。留空 = 用 backend/.env 里的值；保存后下次读取即生效，不用重启。");
-    } catch {
-      setNotice("保存失败，检查本地服务。");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "保存失败，检查本地服务。");
     } finally {
       setBusy(false);
     }
   }
 
   useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, 20000);
+    void refresh(true);
+    const timer = window.setInterval(() => {
+      void refresh(false);
+    }, 20000);
     return () => window.clearInterval(timer);
   }, []);
 

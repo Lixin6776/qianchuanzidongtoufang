@@ -247,6 +247,10 @@ async def connect(
         profile, kind = assistant_profile_dir(), "assistant"
     elif mode == "default":
         profile, kind = default_profile_dir(), "default"
+    elif settings.browser_profile_dir.strip():
+        # 工作台显式配置了独立浏览器目录时必须优先使用，避免 auto 模式
+        # 在普通 Chrome 关闭时误用日常 Chrome profile、串登录态和账户。
+        profile, kind = assistant_profile_dir(), "assistant"
     elif not running and default_profile_dir().is_dir():
         # Chrome 没在跑：直接用平时那个 profile 起，千川登录态直接复用
         profile, kind = default_profile_dir(), "default"

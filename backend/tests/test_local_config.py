@@ -50,3 +50,23 @@ def test_api_reads_and_writes(isolated):
         assert resp.status_code == 200
         again = client.get("/api/local-config").json()
         assert again["effective"]["room_name"] == "质润二硫化硒洗发水官方直播间"
+
+
+def test_api_rejects_non_numeric_aavid_without_changing_config(isolated):
+    from app.main import app
+
+    with TestClient(app) as client:
+        local_config.save({"room_name": "原直播间", "aavid": "1882095537817612"})
+
+        response = client.put(
+            "/api/local-config",
+            json={"room_name": "非法账户测试", "aavid": "abc-123"},
+        )
+
+        assert response.status_code == 422
+        assert "账户 ID" in response.json()["detail"]
+        current = client.get("/api/local-config").json()
+        assert current["saved"] == {
+            "room_name": "原直播间",
+            "aavid": "1882095537817612",
+        }
