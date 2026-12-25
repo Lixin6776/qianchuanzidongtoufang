@@ -748,7 +748,7 @@ export async function connectCdp(
   if (!response.ok) throw new Error("Failed to connect data source");
   clearGetCache("/api/live-watch/connection", "/api/api-connection/status");
   const result = (await response.json()) as CdpConnectionStatus;
-  if (result.connected) {
+  if (result.connected && !result.needs_login && (result.qianchuan_pages ?? 0) > 0) {
     try {
       const job = await startAccountHistoryBootstrap(false);
       result.account_history_job_id = job.id;

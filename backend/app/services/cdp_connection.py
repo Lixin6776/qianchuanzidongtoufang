@@ -176,16 +176,15 @@ async def probe(endpoint: str, timeout: float = 4.0) -> dict:
             targets.raise_for_status()
             pages = [item for item in targets.json() if item.get("type") == "page"]
             result["pages"] = len(pages)
+            page_urls = [str(item.get("url") or "") for item in pages]
+            login_urls = [url for url in page_urls if is_qianchuan_login_page(url)]
+            # 登录页本身也属于 qianchuan 域名，不能把它算成“可用的千川页面”。
+            result["login_pages"] = len(login_urls)
             result["qianchuan_pages"] = sum(
                 1
-                for item in pages
-                if "qianchuan.jinritemai.com" in str(item.get("url") or "")
-            )
-            # 落在登录页 = 这个浏览器还没登录千川，光连上端口读不到数据
-            result["login_pages"] = sum(
-                1
-                for item in pages
-                if is_qianchuan_login_page(str(item.get("url") or ""))
+                for url in page_urls
+                if "qianchuan.jinritemai.com" in url
+                and not is_qianchuan_login_page(url)
             )
     except Exception as exc:  # noqa: BLE001
         result["error"] = f"{type(exc).__name__}: {exc}"

@@ -224,3 +224,44 @@ async def test_auto_connect_prefers_configured_workspace_profile(monkeypatch, tm
     assert status["profile_kind"] == "assistant"
     assert status["profile"] == str(workspace_profile)
     assert f"--user-data-dir={workspace_profile}" in launched[0]
+
+
+@pytest.mark.asyncio
+async def test_probe_does_not_count_qianchuan_login_page_as_authenticated(monkeypatch):
+    from app.services import cdp_connection as conn
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def get(self, url):
+            if url.endswith("/json/version"):
+                return FakeResponse({"Browser": "Chrome/158"})
+            return FakeResponse([
+                {"type": "page", "url": "https://qianchuan.jinritemai.com/login"},
+                {"type": "page", "url": "https://qianchuan.jinritemai.com/uni-prom?aavid=1"},
+            ])
+
+    monkeypatch.setattr(conn.httpx, "AsyncClient", lambda **_kwargs: FakeClient())
+
+    status = await conn.probe("http://127.0.0.1:9223")
+
+    assert status["connected"] is True
+    assert status["pages"] == 2
+    assert status["login_pages"] == 1
+    assert status["qianchuan_pages"] == 1

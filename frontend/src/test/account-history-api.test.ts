@@ -43,3 +43,26 @@ test("连接成功后立即启动账户近60天数据底座任务", async () => 
     expect.objectContaining({ method: "POST" })
   );
 });
+
+
+test("浏览器已连接但停在登录页时不启动近60天任务", async () => {
+  const fetchMock = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      connected: true,
+      pages: 1,
+      qianchuan_pages: 0,
+      login_pages: 1,
+      needs_login: true,
+      error: null
+    })
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const result = await connectCdp("auto");
+
+  expect(result.connected).toBe(true);
+  expect(result.needs_login).toBe(true);
+  expect(result.account_history_job_id).toBeUndefined();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
