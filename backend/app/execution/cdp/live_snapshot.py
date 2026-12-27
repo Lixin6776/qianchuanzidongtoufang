@@ -757,16 +757,23 @@ class LiveBoardSnapshotReader:
                         timeout=self.timeout_seconds * 1000,
                     )
                 payload = {}
-                for _ in range(20):
+                state = "unknown"
+                final_url = ""
+                for _ in range(24):
                     payload = await page.evaluate(
                         "() => ({text: document.body ? document.body.innerText : '', url: location.href})"
                     )
-                    await asyncio.sleep(0.5)
-                final_url = str(payload.get("url") or "")
+                    final_url = str(payload.get("url") or "")
+                    if self._matches_advertiser(final_url):
+                        state = classify_session_state(
+                            str(payload.get("text") or ""), final_url
+                        )
+                        if state != "unknown":
+                            break
+                    await asyncio.sleep(0.25)
                 if not self._matches_advertiser(final_url):
                     await self._close_unneeded_qianchuan_pages(context, keep_page=None)
                     return "unknown"
-                state = classify_session_state(str(payload.get("text") or ""), final_url)
                 await self._close_unneeded_qianchuan_pages(context, keep_page=page)
                 created = False
                 return state

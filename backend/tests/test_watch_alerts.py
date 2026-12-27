@@ -602,3 +602,30 @@ def test_live_watch_tick_api_allows_board_auto_open(client):
     assert response.status_code == 200
     assert response.json() == {"ok": True}
     assert captured == {"wait": False, "allow_board_open": True}
+
+
+def test_manual_read_checks_not_live_before_touching_old_board(tmp_path):
+    provider_calls: list[int] = []
+
+    async def not_live():
+        provider_calls.append(1)
+        return "not-live"
+
+    class _MustNotTick:
+        def tick(self, allow_board_open=False):
+            raise AssertionError("未开播时不应再尝试打开旧大屏或读取页面")
+
+    service = LiveWatchService(
+        _MustNotTick(),
+        None,
+        store=SqliteWatchLogStore(tmp_path / "w.sqlite3", tmp_path / "none.json"),
+        session_state_provider=not_live,
+        state_path=tmp_path / "state.json",
+    )
+
+    result = asyncio.run(service.tick_once(wait=False, allow_board_open=True))
+
+    assert result["session_state"] == "not-live"
+    assert service._session_state == "not-live"
+    assert len(provider_calls) == 1
+    assert service.store.list_logs(limit=10) == []

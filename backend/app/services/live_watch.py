@@ -1862,7 +1862,36 @@ class LiveWatchService:
         async with self._tick_lock:
             return await self._tick_once_locked(allow_board_open=allow_board_open)
 
+    async def _not_live_tick_result(self, previous_session_state: str) -> dict:
+        """未开播不是数据故障：不写 cdp-error 报表，也不累计失败次数。"""
+        now = datetime.now(UTC)
+        self._last_run = now
+        self._last_error = ""
+        self._consecutive_failures = 0
+        self._resume_gap_seconds = 0
+        self._tick_count += 1
+        self._write_state(True)
+        message = "当前直播间未开播，未生成盯盘报表；开播后再点「立即读取」。"
+        if previous_session_state != "not-live":
+            await self._publish_notice(message)
+        return {
+            "session_state": "not-live",
+            "status": "not-live",
+            "message": message,
+            "tick_at": now.isoformat(),
+        }
+
     async def _tick_once_locked(self, allow_board_open: bool = False) -> dict:
+        previous_session_state = self._session_state
+        prechecked_session_state = False
+        if allow_board_open and self.session_state_provider is not None:
+            try:
+                self._session_state = await self.session_state_provider()
+            except Exception:  # noqa: BLE001
+                self._session_state = "unknown"
+            prechecked_session_state = True
+            if self._session_state == "not-live":
+                return await self._not_live_tick_result(previous_session_state)
         if self.roi_target() is None and self.plan_refresher is not None:
             try:
                 await self.plan_refresher()
@@ -1882,35 +1911,19 @@ class LiveWatchService:
         event = tick(allow_board_open=True) if forward_open else tick()
         if hasattr(event, "__await__"):
             event = await event
-        previous_session_state = self._session_state
         if self.session_state_provider is not None:
             if event.source == "cdp-error":
-                try:
-                    self._session_state = await self.session_state_provider()
-                except Exception:  # noqa: BLE001
-                    self._session_state = "unknown"
+                if not prechecked_session_state:
+                    try:
+                        self._session_state = await self.session_state_provider()
+                    except Exception:  # noqa: BLE001
+                        self._session_state = "unknown"
             elif event.plan_status in {"ended", "stopped"}:
                 self._session_state = "not-live"
             else:
                 self._session_state = "live"
         if event.source == "cdp-error" and self._session_state == "not-live":
-            # 未开播不是数据故障：不写 cdp-error 报表，也不累计失败次数。
-            now = datetime.now(UTC)
-            self._last_run = now
-            self._last_error = ""
-            self._consecutive_failures = 0
-            self._resume_gap_seconds = 0
-            self._tick_count += 1
-            self._write_state(True)
-            message = "当前直播间未开播，未生成盯盘报表；开播后再点「立即读取」。"
-            if previous_session_state != "not-live":
-                await self._publish_notice(message)
-            return {
-                "session_state": "not-live",
-                "status": "not-live",
-                "message": message,
-                "tick_at": now.isoformat(),
-            }
+            return await self._not_live_tick_result(previous_session_state)
         history = [log for log in self.store.list_logs(limit=10)][::-1]
         baseline_history = self.store.list_logs(limit=400)[::-1]
         if event.source == "cdp-error":
