@@ -1791,7 +1791,7 @@ class LiveWatchService:
             "interval_seconds": self.interval_seconds,
             "tick_count": self._tick_count,
             "last_run": self._last_run.isoformat() if self._last_run else "",
-            "reports": len(self.store.list_logs(limit=500)),
+            "reports": self.store.count(),
             "last_error": self._last_error,
             "consecutive_failures": self._consecutive_failures,
             "session_state": self._session_state,

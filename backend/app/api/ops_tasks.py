@@ -24,14 +24,37 @@ def _task_read(task, reports: list[dict]) -> OpsTaskRead:
     return read.model_copy(update={"verification": verification})
 
 
+def _task_reports(store, tasks, limit: int = 5000) -> list[dict]:
+    """只读取行动单所属场次的报告，避免任务接口扫描整库长报告。"""
+    contexts: list[tuple[str | None, str | None]] = []
+    for task in tasks:
+        if task.source_type != "live_watch":
+            continue
+        context = task.context if isinstance(task.context, dict) else {}
+        session = str(context.get("session_started_at") or "").strip() or None
+        room = (
+            str(context.get("live_room_id") or context.get("room_id") or "").strip()
+            or None
+        )
+        if session or room:
+            contexts.append((session, room))
+    if not contexts:
+        return []
+    scoped_reader = getattr(store, "list_logs_for_contexts", None)
+    if callable(scoped_reader):
+        return scoped_reader(contexts, limit=limit)
+    return store.list_logs(limit=limit)
+
+
 @router.get("", response_model=list[OpsTaskRead])
 def list_ops_tasks(
     request: Request,
     db: Annotated[Session, Depends(get_db)],
 ):
     service = OpsTaskService(db)
-    reports = request.app.state.live_watch_service.store.list_logs(limit=5000)
-    return [_task_read(task, reports) for task in service.list()]
+    tasks = service.list()
+    reports = _task_reports(request.app.state.live_watch_service.store, tasks)
+    return [_task_read(task, reports) for task in tasks]
 
 
 @router.get("/learning-summary")
@@ -79,7 +102,7 @@ def create_task_from_live_watch(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    reports = request.app.state.live_watch_service.store.list_logs(limit=5000)
+    reports = _task_reports(request.app.state.live_watch_service.store, [task])
     return _task_read(task, reports)
 
 

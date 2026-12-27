@@ -10,6 +10,7 @@
 import hashlib
 import json
 import sqlite3
+from collections.abc import Iterable
 from pathlib import Path
 
 DEFAULT_DB_PATH = (
@@ -45,6 +46,44 @@ class SqliteWatchLogStore:
                 "SELECT payload FROM watch_reports ORDER BY created_at DESC, rowid DESC LIMIT ?",
                 (max(1, int(limit)),),
             ).fetchall()
+        return [self._decode(row[0]) for row in rows]
+
+    def list_logs_for_contexts(
+        self,
+        contexts: Iterable[tuple[str | None, str | None]],
+        limit: int = 5000,
+    ) -> list[dict]:
+        """只读取指定场次/直播间的完整报告，避免任务验证扫描整库长报告。"""
+        clauses: list[str] = []
+        params: list[str] = []
+        seen: set[tuple[str, str]] = set()
+        for session_value, room_value in contexts:
+            session = str(session_value or "").strip()
+            room = str(room_value or "").strip()
+            key = (session, room)
+            if (not session and not room) or key in seen:
+                continue
+            seen.add(key)
+            if session and room:
+                clauses.append(
+                    "(live_started_at = ? OR (live_started_at = '' AND live_room_id = ?))"
+                )
+                params.extend([session, room])
+            elif session:
+                clauses.append("live_started_at = ?")
+                params.append(session)
+            else:
+                clauses.append("live_room_id = ?")
+                params.append(room)
+        if not clauses:
+            return []
+        query = (
+            "SELECT payload FROM watch_reports WHERE ("
+            + " OR ".join(clauses)
+            + ") ORDER BY created_at DESC, rowid DESC LIMIT ?"
+        )
+        with self._connect() as conn:
+            rows = conn.execute(query, [*params, max(1, int(limit))]).fetchall()
         return [self._decode(row[0]) for row in rows]
 
     def list_analysis_logs(self, limit: int = 20000) -> list[dict]:
@@ -147,6 +186,14 @@ class SqliteWatchLogStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_watch_reports_created "
                 "ON watch_reports(created_at DESC)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_watch_reports_live_started "
+                "ON watch_reports(live_started_at)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_watch_reports_live_room "
+                "ON watch_reports(live_room_id)"
             )
             conn.execute(
                 """CREATE TABLE IF NOT EXISTS watch_analysis (
