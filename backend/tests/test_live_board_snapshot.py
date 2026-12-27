@@ -297,3 +297,33 @@ async def test_cleanup_closes_unused_qianchuan_pages_and_keeps_current_ones():
     assert duplicate_board.closed is True
     assert login.closed is True
     assert unrelated.closed is False
+
+
+@pytest.mark.asyncio
+async def test_find_target_opens_current_board_when_auto_open_enabled(monkeypatch):
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="188",
+        auto_open_pages=True,
+    )
+    target = {
+        "url": "https://qianchuan.jinritemai.com/board-next?live_room_id=1&aavid=188",
+        "webSocketDebuggerUrl": "ws://example/board",
+    }
+    calls = {"candidates": 0, "open": 0}
+
+    async def candidates():
+        calls["candidates"] += 1
+        return [] if calls["candidates"] == 1 else [target]
+
+    async def open_board():
+        calls["open"] += 1
+        return True
+
+    monkeypatch.setattr(reader, "_candidates", candidates)
+    monkeypatch.setattr(reader, "_open_board_page", open_board)
+
+    found = await reader._find_target()
+
+    assert calls["open"] == 1
+    assert found == target

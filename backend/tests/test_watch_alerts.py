@@ -534,3 +534,71 @@ def test_not_live_tick_skips_invalid_report_and_failure_count(tmp_path):
     assert service._consecutive_failures == 0
     assert service._last_error == ""
     assert sent == []
+
+
+def test_manual_tick_allows_board_auto_open_but_background_tick_does_not(tmp_path):
+    from datetime import UTC, datetime
+
+    calls: list[bool] = []
+    event = _ended_probe_event(5000.0, datetime.now(UTC))
+
+    class _TickMonitor:
+        def tick(self, allow_board_open=False):
+            calls.append(allow_board_open)
+            return event
+
+    service = LiveWatchService(
+        _TickMonitor(),
+        None,
+        store=SqliteWatchLogStore(tmp_path / "w.sqlite3", tmp_path / "none.json"),
+        state_path=tmp_path / "state.json",
+    )
+
+    asyncio.run(service.tick_once(wait=False, allow_board_open=True))
+    asyncio.run(service.tick_once())
+
+    assert calls == [True, False]
+
+
+def test_manual_tick_falls_back_for_monitor_without_auto_open_parameter(tmp_path):
+    from datetime import UTC, datetime
+
+    calls = {"n": 0}
+    event = _ended_probe_event(5000.0, datetime.now(UTC))
+
+    class _LegacyMonitor:
+        def tick(self):
+            calls["n"] += 1
+            return event
+
+    service = LiveWatchService(
+        _LegacyMonitor(),
+        None,
+        store=SqliteWatchLogStore(tmp_path / "w.sqlite3", tmp_path / "none.json"),
+        state_path=tmp_path / "state.json",
+    )
+
+    report = asyncio.run(service.tick_once(wait=False, allow_board_open=True))
+
+    assert report is not None
+    assert calls["n"] == 1
+
+
+def test_live_watch_tick_api_allows_board_auto_open(client):
+    original = client.app.state.live_watch_service
+    captured = {}
+
+    class _FakeService:
+        async def tick_once(self, wait=True, allow_board_open=False):
+            captured.update({"wait": wait, "allow_board_open": allow_board_open})
+            return {"ok": True}
+
+    client.app.state.live_watch_service = _FakeService()
+    try:
+        response = client.post("/api/live-watch/tick")
+    finally:
+        client.app.state.live_watch_service = original
+
+    assert response.status_code == 200
+    assert response.json() == {"ok": True}
+    assert captured == {"wait": False, "allow_board_open": True}

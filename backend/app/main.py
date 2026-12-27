@@ -587,7 +587,7 @@ async def lifespan(application: FastAPI):
         )
     else:
 
-        async def read_live_snapshot() -> SnapshotReading:
+        async def read_live_snapshot(allow_board_open: bool = False) -> SnapshotReading:
             try:
                 snapshot = await LiveBoardSnapshotReader(
                     settings.cdp_endpoint,
@@ -595,6 +595,7 @@ async def lifespan(application: FastAPI):
                     room_name=local_config.room_name(settings.live_board_room_name),
                     room_id=settings.live_board_room_id,
                     advertiser_id=local_config.aavid(settings.aavid),
+                    auto_open_pages=allow_board_open,
                 ).read(refresh=True)
                 return SnapshotReading(snapshot=snapshot, source="cdp")
             except Exception as exc:  # noqa: BLE001

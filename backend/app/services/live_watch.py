@@ -1,6 +1,7 @@
 """直播盯盘：每 N 分钟输出一次数据报表 + 问题 + 调整方案，并记录操作日志。"""
 
 import asyncio
+import inspect
 import json
 import re
 import uuid
@@ -1827,7 +1828,7 @@ class LiveWatchService:
         await self.start()
         report = None
         try:
-            report = await self.tick_once()
+            report = await self.tick_once(allow_board_open=True)
         except Exception as exc:  # noqa: BLE001
             self._resume_note = note
             status = self.status()
@@ -1850,7 +1851,7 @@ class LiveWatchService:
             status["stopped_reason"] = reason
         return status
 
-    async def tick_once(self, wait: bool = True) -> dict:
+    async def tick_once(self, wait: bool = True, allow_board_open: bool = False) -> dict:
         """读一轮。
 
         wait=True（定时轮询用）：排队等锁。
@@ -1859,15 +1860,26 @@ class LiveWatchService:
         if not wait and self._tick_lock.locked():
             return {"busy": True, "message": "正在读取中，请等这一轮结束再点"}
         async with self._tick_lock:
-            return await self._tick_once_locked()
+            return await self._tick_once_locked(allow_board_open=allow_board_open)
 
-    async def _tick_once_locked(self) -> dict:
+    async def _tick_once_locked(self, allow_board_open: bool = False) -> dict:
         if self.roi_target() is None and self.plan_refresher is not None:
             try:
                 await self.plan_refresher()
             except Exception:  # noqa: BLE001
                 pass
-        event = self.monitor_service.tick()
+        tick = self.monitor_service.tick
+        forward_open = False
+        if allow_board_open:
+            try:
+                params = inspect.signature(tick).parameters
+                forward_open = "allow_board_open" in params or any(
+                    item.kind is inspect.Parameter.VAR_KEYWORD
+                    for item in params.values()
+                )
+            except (TypeError, ValueError):
+                forward_open = False
+        event = tick(allow_board_open=True) if forward_open else tick()
         if hasattr(event, "__await__"):
             event = await event
         previous_session_state = self._session_state

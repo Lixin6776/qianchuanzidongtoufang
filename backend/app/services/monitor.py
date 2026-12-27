@@ -245,6 +245,9 @@ class AsyncMonitorService(_MonitorCore):
         self.review_store = review_store
         self.interval_seconds = interval_seconds
 
-    async def tick(self) -> MonitorEvent:
-        reading = await self.snapshot_provider()
+    async def tick(self, *, allow_board_open: bool = False) -> MonitorEvent:
+        if allow_board_open:
+            reading = await self.snapshot_provider(allow_board_open=True)
+        else:
+            reading = await self.snapshot_provider()
         return self.build_event(reading)

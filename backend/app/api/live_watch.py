@@ -36,7 +36,10 @@ async def heartbeat_live_watch(request: Request) -> dict:
 @router.post("/tick")
 async def tick_live_watch(request: Request) -> dict:
     """手动立刻读一次。正在读的时候直接返回 423，不让请求挂在那儿。"""
-    result = await request.app.state.live_watch_service.tick_once(wait=False)
+    result = await request.app.state.live_watch_service.tick_once(
+        wait=False,
+        allow_board_open=True,
+    )
     if isinstance(result, dict) and result.get("busy"):
         raise HTTPException(status_code=423, detail=str(result.get("message") or "正在读取中"))
     return result

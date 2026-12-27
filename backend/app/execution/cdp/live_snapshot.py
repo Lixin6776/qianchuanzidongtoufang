@@ -605,10 +605,26 @@ class LiveBoardSnapshotReader:
                         await page.goto(target, wait_until="domcontentloaded", timeout=60000)
                     if not self._matches_advertiser(page.url or ""):
                         return None
-                    # 表格要等接口回来才渲染出「直播大屏」标签，给足时间
+                    # 等页面给出明确信号：有“直播大屏”入口，或明确未开播/已回登录页。
+                    # 不能只等模糊文本，也不能在未开播时干等 25 秒。
                     try:
-                        await page.wait_for_selector("text=直播大屏", timeout=25000)
+                        await page.wait_for_function(
+                            """() => {
+                                if (location.href.includes('/login')) return true;
+                                const text = document.body ? document.body.innerText : '';
+                                if (text.includes('直播间未开播')) return true;
+                                return [...document.querySelectorAll('span,div,a')]
+                                  .some((e) => (e.innerText || '').trim() === '直播大屏');
+                            }""",
+                            timeout=25000,
+                        )
                     except Exception:  # noqa: BLE001
+                        return None
+                    if "/login" in (page.url or ""):
+                        return None
+                    if "直播间未开播" in await page.evaluate(
+                        "() => document.body ? document.body.innerText : ''"
+                    ):
                         return None
                     # 这个标签有时被加载遮罩挡住，Playwright 的 click 会等超时；
                     # 直接用 JS 触发点击（React 的 onClick 照样会响应）。

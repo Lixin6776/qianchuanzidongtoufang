@@ -180,3 +180,31 @@ def test_spend_delta_resets_on_new_live_session(monitor_service):
     event = monitor_service.build_event(SnapshotReading(snapshot=new, source="cdp"))
     assert event.spend_delta is None
     assert event.minutes_since_previous is None
+
+
+@pytest.mark.asyncio
+async def test_async_monitor_forwards_manual_board_open_permission():
+    calls: list[bool] = []
+    snapshot = MetricSnapshot(
+        captured_at="2026-12-27T10:00:00+08:00",
+        freshness="fresh",
+        plan_status="active",
+        plan_budget=1000,
+        spend=100,
+        gmv=200,
+        orders=1,
+        views=100,
+        online_viewers=10,
+        roi=2.0,
+        gpm=2000,
+    )
+
+    async def provider(allow_board_open=False):
+        calls.append(allow_board_open)
+        return SnapshotReading(snapshot=snapshot, source="cdp")
+
+    service = AsyncMonitorService(provider)
+    await service.tick(allow_board_open=True)
+    await service.tick()
+
+    assert calls == [True, False]
