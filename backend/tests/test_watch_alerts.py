@@ -629,3 +629,26 @@ def test_manual_read_checks_not_live_before_touching_old_board(tmp_path):
     assert service._session_state == "not-live"
     assert len(provider_calls) == 1
     assert service.store.list_logs(limit=10) == []
+
+
+def test_manual_read_returns_login_required_without_touching_board(tmp_path):
+    async def login_required():
+        return "login-required"
+
+    class _MustNotTick:
+        def tick(self, allow_board_open=False):
+            raise AssertionError("登录失效时不应再尝试打开旧大屏")
+
+    service = LiveWatchService(
+        _MustNotTick(),
+        None,
+        store=SqliteWatchLogStore(tmp_path / "w.sqlite3", tmp_path / "none.json"),
+        session_state_provider=login_required,
+        state_path=tmp_path / "state.json",
+    )
+
+    result = asyncio.run(service.tick_once(wait=False, allow_board_open=True))
+
+    assert result["session_state"] == "login-required"
+    assert "登录" in result["message"]
+    assert service._session_state == "login-required"

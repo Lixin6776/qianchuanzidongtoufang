@@ -262,7 +262,7 @@ def classify_session_state(text: str, url: str = "") -> str:
     body = str(text or "").replace("\u200b", "")
     lines = [line.strip() for line in body.splitlines() if line.strip()]
     if "/login" in page_url or "选择账户" in body or "扫码登录" in body:
-        return "unknown"
+        return "login-required"
     if any(line in {"直播间未开播", "未开播"} for line in lines):
         return "not-live"
     live = any(line == "直播大屏" or line.startswith("直播中") for line in lines)
@@ -764,6 +764,9 @@ class LiveBoardSnapshotReader:
                         "() => ({text: document.body ? document.body.innerText : '', url: location.href})"
                     )
                     final_url = str(payload.get("url") or "")
+                    if "/login" in final_url:
+                        state = "login-required"
+                        break
                     if self._matches_advertiser(final_url):
                         state = classify_session_state(
                             str(payload.get("text") or ""), final_url

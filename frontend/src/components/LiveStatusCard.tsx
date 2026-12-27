@@ -127,12 +127,14 @@ function overallTone(report: LiveWatchReport | null): Tone {
 function sessionStateLabel(state: string | undefined) {
   if (state === "live") return "开播中";
   if (state === "not-live") return "未开播";
+  if (state === "login-required") return "需要登录千川";
   return "状态待确认";
 }
 
 function sessionStateTone(state: string | undefined): Tone {
   if (state === "live") return "success";
   if (state === "not-live") return "muted";
+  if (state === "login-required") return "danger";
   return "warning";
 }
 

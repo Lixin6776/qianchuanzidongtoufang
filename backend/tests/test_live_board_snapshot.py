@@ -228,7 +228,7 @@ def test_classify_session_state_distinguishes_live_not_live_and_unknown():
     assert classify_session_state(
         "登录\n选择账户",
         "https://qianchuan.jinritemai.com/login",
-    ) == "unknown"
+    ) == "login-required"
 
 
 def test_reader_filters_qianchuan_pages_by_advertiser_id():

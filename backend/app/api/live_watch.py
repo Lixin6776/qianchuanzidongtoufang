@@ -69,7 +69,12 @@ async def live_watch_session_state(request: Request) -> dict:
         state = await provider()
     except Exception:  # noqa: BLE001
         state = "unknown"
-    labels = {"live": "开播中", "not-live": "未开播", "unknown": "状态待确认"}
+    labels = {
+        "live": "开播中",
+        "not-live": "未开播",
+        "login-required": "需要登录千川",
+        "unknown": "状态待确认",
+    }
     return {"state": state, "label": labels.get(state, "状态待确认")}
 
 

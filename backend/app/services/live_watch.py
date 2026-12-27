@@ -1862,8 +1862,8 @@ class LiveWatchService:
         async with self._tick_lock:
             return await self._tick_once_locked(allow_board_open=allow_board_open)
 
-    async def _not_live_tick_result(self, previous_session_state: str) -> dict:
-        """未开播不是数据故障：不写 cdp-error 报表，也不累计失败次数。"""
+    async def _session_skip_result(self, state: str, previous_session_state: str) -> dict:
+        """未开播/未登录不是数据故障：不写 cdp-error 报表，也不累计失败次数。"""
         now = datetime.now(UTC)
         self._last_run = now
         self._last_error = ""
@@ -1871,12 +1871,15 @@ class LiveWatchService:
         self._resume_gap_seconds = 0
         self._tick_count += 1
         self._write_state(True)
-        message = "当前直播间未开播，未生成盯盘报表；开播后再点「立即读取」。"
-        if previous_session_state != "not-live":
+        if state == "login-required":
+            message = "千川浏览器尚未登录，请先完成千川登录后再点「立即读取」。"
+        else:
+            message = "当前直播间未开播，未生成盯盘报表；开播后再点「立即读取」。"
+        if previous_session_state != state:
             await self._publish_notice(message)
         return {
-            "session_state": "not-live",
-            "status": "not-live",
+            "session_state": state,
+            "status": state,
             "message": message,
             "tick_at": now.isoformat(),
         }
@@ -1890,8 +1893,10 @@ class LiveWatchService:
             except Exception:  # noqa: BLE001
                 self._session_state = "unknown"
             prechecked_session_state = True
-            if self._session_state == "not-live":
-                return await self._not_live_tick_result(previous_session_state)
+            if self._session_state in {"not-live", "login-required"}:
+                return await self._session_skip_result(
+                    self._session_state, previous_session_state
+                )
         if self.roi_target() is None and self.plan_refresher is not None:
             try:
                 await self.plan_refresher()
@@ -1922,8 +1927,13 @@ class LiveWatchService:
                 self._session_state = "not-live"
             else:
                 self._session_state = "live"
-        if event.source == "cdp-error" and self._session_state == "not-live":
-            return await self._not_live_tick_result(previous_session_state)
+        if event.source == "cdp-error" and self._session_state in {
+            "not-live",
+            "login-required",
+        }:
+            return await self._session_skip_result(
+                self._session_state, previous_session_state
+            )
         history = [log for log in self.store.list_logs(limit=10)][::-1]
         baseline_history = self.store.list_logs(limit=400)[::-1]
         if event.source == "cdp-error":
