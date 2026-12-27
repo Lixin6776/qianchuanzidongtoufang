@@ -357,3 +357,92 @@ async def test_ensure_current_board_opens_only_when_session_is_live(monkeypatch)
 
     assert state == "live"
     assert calls == {"probe": 1, "open": 1}
+
+
+@pytest.mark.asyncio
+async def test_cleanup_keeps_one_login_page_when_not_logged_in():
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="188",
+    )
+    keep_login = _FakePage("https://qianchuan.jinritemai.com/login")
+    duplicate_login = _FakePage("https://qianchuan.jinritemai.com/login?redirect=%2F")
+    wrong_account = _FakePage("https://qianchuan.jinritemai.com/uni-prom?aavid=187")
+    context = _FakeContext([keep_login, duplicate_login, wrong_account])
+
+    closed = await reader._close_unneeded_qianchuan_pages(context, keep_page=None)
+
+    assert closed == 2
+    assert keep_login.closed is False
+    assert duplicate_login.closed is True
+    assert wrong_account.closed is True
+
+
+@pytest.mark.asyncio
+async def test_probe_login_required_keeps_login_page_open(monkeypatch):
+    import playwright.async_api as playwright_api
+
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="188",
+        timeout_seconds=1,
+    )
+
+    class FakePage:
+        def __init__(self):
+            self.url = "about:blank"
+            self.closed = False
+
+        async def goto(self, _url, **_kwargs):
+            self.url = "https://qianchuan.jinritemai.com/login"
+
+        async def evaluate(self, _expression):
+            return {"text": "登录\n选择账户", "url": self.url}
+
+        async def close(self):
+            self.closed = True
+
+    class FakeContext:
+        def __init__(self):
+            self.pages = []
+
+        async def new_page(self):
+            page = FakePage()
+            self.pages.append(page)
+            return page
+
+    class FakeBrowser:
+        def __init__(self, context):
+            self.contexts = [context]
+
+    class FakeChromium:
+        def __init__(self, context):
+            self.context = context
+
+        async def connect_over_cdp(self, _endpoint):
+            return FakeBrowser(self.context)
+
+    class FakePlaywright:
+        def __init__(self, context):
+            self.chromium = FakeChromium(context)
+
+    context = FakeContext()
+
+    class FakeManager:
+        async def __aenter__(self):
+            return FakePlaywright(context)
+
+        async def __aexit__(self, *_args):
+            return None
+
+    async def no_candidates():
+        return []
+
+    monkeypatch.setattr(reader, "_candidates", no_candidates)
+    monkeypatch.setattr(playwright_api, "async_playwright", lambda: FakeManager())
+
+    state = await reader.probe_session_state()
+
+    assert state == "login-required"
+    assert len(context.pages) == 1
+    assert context.pages[0].closed is False

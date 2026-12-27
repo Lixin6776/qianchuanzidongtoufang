@@ -397,14 +397,36 @@ class LiveBoardSnapshotReader:
         account pages, detail leftovers and duplicate tabs are closed so the
         dedicated workspace browser does not accumulate clutter.
         """
+        pages = list(context.pages)
+        has_authenticated_current = any(
+            "qianchuan.jinritemai.com" in (page.url or "")
+            and "/login" not in (page.url or "").lower()
+            and self._matches_advertiser(page.url or "")
+            for page in pages
+        )
         kept_board = None
         kept_overview = keep_page
+        kept_login = (
+            keep_page
+            if keep_page is not None and "/login" in (keep_page.url or "").lower()
+            else None
+        )
         closed = 0
-        for page in list(context.pages):
+        for page in pages:
             url = page.url or ""
             if "qianchuan.jinritemai.com" not in url:
                 continue
             if page is keep_page:
+                continue
+            is_login = "/login" in url.lower()
+            if is_login:
+                # 还没有任何已登录千川页面时，必须留一个登录页给用户操作。
+                if not has_authenticated_current and kept_login is None:
+                    kept_login = page
+                    continue
+                with suppress(Exception):
+                    await page.close()
+                    closed += 1
                 continue
             if "board-next" in url and self._matches_advertiser(url):
                 if kept_board is None:
@@ -784,6 +806,10 @@ class LiveBoardSnapshotReader:
                         if state != "unknown":
                             break
                     await asyncio.sleep(0.25)
+                if state == "login-required":
+                    await self._close_unneeded_qianchuan_pages(context, keep_page=page)
+                    created = False
+                    return state
                 if not self._matches_advertiser(final_url):
                     await self._close_unneeded_qianchuan_pages(context, keep_page=None)
                     return "unknown"
