@@ -327,3 +327,33 @@ async def test_find_target_opens_current_board_when_auto_open_enabled(monkeypatc
 
     assert calls["open"] == 1
     assert found == target
+
+
+@pytest.mark.asyncio
+async def test_ensure_current_board_opens_only_when_session_is_live(monkeypatch):
+    reader = LiveBoardSnapshotReader(
+        "http://127.0.0.1:9222",
+        advertiser_id="188",
+        auto_open_pages=True,
+    )
+    calls = {"probe": 0, "open": 0}
+
+    async def live_state():
+        calls["probe"] += 1
+        return "live"
+
+    async def candidates():
+        return []
+
+    async def open_current():
+        calls["open"] += 1
+        return True
+
+    monkeypatch.setattr(reader, "probe_session_state", live_state)
+    monkeypatch.setattr(reader, "_candidates", candidates)
+    monkeypatch.setattr(reader, "_open_current_board_page", open_current)
+
+    state = await reader.ensure_current_board()
+
+    assert state == "live"
+    assert calls == {"probe": 1, "open": 1}

@@ -702,6 +702,16 @@ class LiveBoardSnapshotReader:
                 best, best_score = target, score
         return best
 
+    async def ensure_current_board(self) -> str:
+        """连接成功后自检一次：确认在播则打开当日直播大屏。"""
+        state = await self.probe_session_state()
+        if state != "live":
+            return state
+        if await self._candidates():
+            return "live"
+        await self._open_current_board_page()
+        return "live"
+
     async def probe_session_state(self) -> str:
         """Return live / not-live / unknown without requiring a board tab.
 

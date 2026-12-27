@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from app.config import settings
+from app.execution.cdp.live_snapshot import LiveBoardSnapshotReader
+from app.services import local_config
 from app.services.cdp_connection import connect as connect_cdp
 from app.services.cdp_connection import probe as probe_cdp
 
@@ -57,7 +59,23 @@ async def connect_live_watch_connection(mode: str = "auto") -> dict:
 
     mode=auto（默认）/ default（用平时的 Chrome）/ assistant（用独立浏览器）。
     """
-    return await connect_cdp(settings.cdp_endpoint, mode=mode)
+    result = await connect_cdp(settings.cdp_endpoint, mode=mode)
+    if result.get("needs_login"):
+        result["live_state"] = "login-required"
+    elif result.get("connected") and result.get("qianchuan_pages", 0) > 0:
+        try:
+            reader = LiveBoardSnapshotReader(
+                settings.cdp_endpoint,
+                page_marker=settings.live_board_page_marker,
+                room_name=local_config.room_name(settings.live_board_room_name),
+                room_id=settings.live_board_room_id,
+                advertiser_id=local_config.aavid(settings.aavid),
+                auto_open_pages=True,
+            )
+            result["live_state"] = await reader.ensure_current_board()
+        except Exception:  # noqa: BLE001
+            result["live_state"] = "unknown"
+    return result
 
 
 @router.get("/session-state")
